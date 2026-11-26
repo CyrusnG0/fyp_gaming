@@ -31,8 +31,9 @@ namespace LuanShi
         }
 
         bool CanExposeAgentDetailsForSeat(string seatId)
-            => HandoverUiPrivacy.CanExposeLiveAgentDetails(
-                spectatorMode, showAgentDetails, seatId, currentSeat, engine, handoverState);
+            => (!spectatorMode || !IsForeignSeatHiddenInView(seatId))
+               && HandoverUiPrivacy.CanExposeLiveAgentDetails(
+                   spectatorMode, showAgentDetails, seatId, currentSeat, engine, handoverState);
 
         bool ShouldMaskForeignAgentDetails()
             => HandoverUiPrivacy.ShouldMaskAgentDetails(

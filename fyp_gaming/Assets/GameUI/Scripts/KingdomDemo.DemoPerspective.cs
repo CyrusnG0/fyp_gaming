@@ -35,6 +35,9 @@ namespace LuanShi
                 : "Enabled: " + string.Join(", ", enabled);
         }
 
+        private static GUIStyle CompactButtonStyle(GUIStyle src)
+            => src == null ? null : new GUIStyle(src) { fontSize = 12, padding = new RectOffset(4, 4, 1, 1) };
+
         void DrawDemoPerspectiveBar(float x, ref float y, float width, string actingSeatId, Action onPerspectiveChanged)
         {
             float labelW = 42f;
@@ -45,8 +48,10 @@ namespace LuanShi
             float gap = 4f;
             float btnW = (btnAreaW - gap * Math.Max(0, optionCount - 1)) / Math.Max(1, optionCount);
 
+            GUIStyle btnAct = CompactButtonStyle(uiTabActive);
+            GUIStyle btnIdle = CompactButtonStyle(uiButton);
             bool followSelected = string.IsNullOrEmpty(_demoPerspectiveSeat);
-            if (GUI.Button(new Rect(x + labelW, y, btnW, 20f), "Acting", followSelected ? uiTabActive : uiButton))
+            if (GUI.Button(new Rect(x + labelW, y, btnW, 20f), "Acting", followSelected ? btnAct : btnIdle))
             {
                 if (!followSelected)
                 {
@@ -64,7 +69,7 @@ namespace LuanShi
                     bool selected = string.Equals(_demoPerspectiveSeat, fac.SeatId, StringComparison.Ordinal);
                     float bx = x + labelW + (i + 1) * (btnW + gap);
                     if (GUI.Button(new Rect(bx, y, btnW, 20f), EllipsizeToWidth(uiSmall, fac.Name, btnW - 6f),
-                        selected ? uiTabActive : uiButton))
+                        selected ? btnAct : btnIdle))
                     {
                         if (!selected)
                         {
@@ -80,12 +85,13 @@ namespace LuanShi
             string line1 = DemoDisclosurePolicy.SeatObservationLabel(viewedName);
             string line2 = string.IsNullOrEmpty(_demoPerspectiveSeat)
                 ? DemoDisclosurePolicy.AudienceOverviewPolicy
-                : DemoDisclosurePolicy.SeatOverviewPolicyPrefix;
-            float h1 = Mathf.Max(13f, uiMonoTiny.CalcHeight(new GUIContent(line1), width));
-            GUI.Label(new Rect(x, y, width, h1), line1, uiMonoTiny);
+                : DemoDisclosurePolicy.SeatOverviewPolicy(viewedName);
+            var tinyWrap = new GUIStyle(uiMonoTiny) { wordWrap = true, clipping = TextClipping.Clip };
+            float h1 = Mathf.Max(13f, tinyWrap.CalcHeight(new GUIContent(line1), width));
+            GUI.Label(new Rect(x, y, width, h1), line1, tinyWrap);
             y += h1 + 1f;
-            float h2 = Mathf.Max(12f, uiMonoTiny.CalcHeight(new GUIContent(line2), width));
-            GUI.Label(new Rect(x, y, width, h2), line2, uiMonoTiny);
+            float h2 = Mathf.Max(12f, tinyWrap.CalcHeight(new GUIContent(line2), width));
+            GUI.Label(new Rect(x, y, width, h2), line2, tinyWrap);
             y += h2 + 3f;
         }
 

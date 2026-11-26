@@ -78,21 +78,23 @@ namespace LuanShi
 
             // Playback controls
             float btnW = (width - 16f) / 5f;
-            GUIStyle playStyle = _replaySession.IsPlaying ? uiTabActive : uiButton;
-            GUIStyle pauseStyle = (!_replaySession.IsPlaying && !_replaySession.IsCompleted && _replaySession.State == ReplayState.Paused) ? uiTabActive : uiButton;
+            GUIStyle cAct = CompactButtonStyle(uiTabActive);
+            GUIStyle cIdle = CompactButtonStyle(uiButton);
+            GUIStyle playStyle = _replaySession.IsPlaying ? cAct : cIdle;
+            GUIStyle pauseStyle = (!_replaySession.IsPlaying && !_replaySession.IsCompleted && _replaySession.State == ReplayState.Paused) ? cAct : cIdle;
             if (GUI.Button(new Rect(x, y, btnW, 20f), "Play", playStyle)) ReplayPlay();
             if (GUI.Button(new Rect(x + btnW + 4f, y, btnW, 20f), "Pause", pauseStyle)) ReplayPause();
-            if (GUI.Button(new Rect(x + (btnW + 4f) * 2f, y, btnW, 20f), "Season", uiButton)) ReplayStepSeason();
-            if (GUI.Button(new Rect(x + (btnW + 4f) * 3f, y, btnW, 20f), "Step req", uiButton)) ReplayStepRequest();
-            if (GUI.Button(new Rect(x + (btnW + 4f) * 4f, y, btnW, 20f), "Reset", uiButton)) ReplayReset();
+            if (GUI.Button(new Rect(x + (btnW + 4f) * 2f, y, btnW, 20f), "Season", cIdle)) ReplayStepSeason();
+            if (GUI.Button(new Rect(x + (btnW + 4f) * 3f, y, btnW, 20f), "Step req", cIdle)) ReplayStepRequest();
+            if (GUI.Button(new Rect(x + (btnW + 4f) * 4f, y, btnW, 20f), "Reset", cIdle)) ReplayReset();
             y += 23f;
 
             float spdW = (width - 12f) / 4f;
             float curSpd = _replaySession.Speed;
-            if (GUI.Button(new Rect(x, y, spdW, 19f), "0.5x", Math.Abs(curSpd - 0.5f) < 0.05f ? uiTabActive : uiButton)) ReplaySetSpeed(0.5f);
-            if (GUI.Button(new Rect(x + spdW + 4f, y, spdW, 19f), "1.0x", Math.Abs(curSpd - 1.0f) < 0.05f ? uiTabActive : uiButton)) ReplaySetSpeed(1.0f);
-            if (GUI.Button(new Rect(x + (spdW + 4f) * 2f, y, spdW, 19f), "2.0x", Math.Abs(curSpd - 2.0f) < 0.05f ? uiTabActive : uiButton)) ReplaySetSpeed(2.0f);
-            if (GUI.Button(new Rect(x + (spdW + 4f) * 3f, y, spdW, 19f), "4.0x", Math.Abs(curSpd - 4.0f) < 0.05f ? uiTabActive : uiButton)) ReplaySetSpeed(4.0f);
+            if (GUI.Button(new Rect(x, y, spdW, 19f), "0.5x", Math.Abs(curSpd - 0.5f) < 0.05f ? cAct : cIdle)) ReplaySetSpeed(0.5f);
+            if (GUI.Button(new Rect(x + spdW + 4f, y, spdW, 19f), "1.0x", Math.Abs(curSpd - 1.0f) < 0.05f ? cAct : cIdle)) ReplaySetSpeed(1.0f);
+            if (GUI.Button(new Rect(x + (spdW + 4f) * 2f, y, spdW, 19f), "2.0x", Math.Abs(curSpd - 2.0f) < 0.05f ? cAct : cIdle)) ReplaySetSpeed(2.0f);
+            if (GUI.Button(new Rect(x + (spdW + 4f) * 3f, y, spdW, 19f), "4.0x", Math.Abs(curSpd - 4.0f) < 0.05f ? cAct : cIdle)) ReplaySetSpeed(4.0f);
             y += 22f;
 
             DrawDemoPerspectiveBar(x, ref y, width, _replaySession.CurrentSeatId, RefreshReplayView);
@@ -177,13 +179,13 @@ namespace LuanShi
 
         static string FormatScoreField(ReplaySeatScore sc, string field, int val)
         {
-            if (sc == null) return "unknown";
+            if (sc == null) return "unavailable";
             if (sc.MissingFields != null)
             {
                 for (int i = 0; i < sc.MissingFields.Count; i++)
                 {
                     if (string.Equals(sc.MissingFields[i], field, StringComparison.Ordinal))
-                        return "unknown";
+                        return "unavailable";
                 }
             }
             return val.ToString();

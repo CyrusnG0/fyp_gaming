@@ -172,7 +172,8 @@ namespace LuanShi.Engine
                 parsedCmd, isEndTurn, isInquiryOrNote, replayedParseOk, replayedOk,
                 req.ResultRecorded, replayedError, req.SeatId,
                 actorBefore, actorAfter, actorNewEvents, actorNewEvents, true,
-                ResolveSeatName, ResolveCityName, ResolveArmyName);
+                ResolveSeatName, ResolveCityName, ResolveArmyName,
+                req.IsProviderFailure, req.IsEmptyResponse);
 
             var perSeat = new Dictionary<string, string>(StringComparer.Ordinal);
             if (_engine?.State?.Factions != null)

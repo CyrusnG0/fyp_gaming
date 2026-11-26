@@ -14,6 +14,7 @@ namespace LuanShi.Engine
         private sealed class ExchangeRecord
         {
             public string ExchangeId;
+            public string SystemPrompt;
             public string UserPrompt;
             public string ContentText;
             public string Summary;
@@ -247,7 +248,10 @@ namespace LuanShi.Engine
 
                     string evt = GetString(obj, "exchange_event");
                     if (evt == "request" && obj.TryGet("request", out JsonNode reqNode) && reqNode is JsonObject reqObj)
+                    {
+                        rec.SystemPrompt = GetString(reqObj, "system");
                         rec.UserPrompt = GetString(reqObj, "user");
+                    }
                     else if (evt == "result" && obj.TryGet("response", out JsonNode resNode) && resNode is JsonObject resObj)
                     {
                         rec.HasResultEvent = true;
@@ -458,7 +462,9 @@ namespace LuanShi.Engine
                         : null;
                     if (key != null && exchanges.TryGetValue(key, out ExchangeRecord ex))
                     {
-                        rec.ExchangeId = ex.ExchangeId; rec.UserPrompt = ex.UserPrompt;
+                        rec.ExchangeId = ex.ExchangeId;
+                        rec.SystemPrompt = SanitizePromptText(ex.SystemPrompt);
+                        rec.UserPrompt = ex.UserPrompt;
                         rec.PromptExcerpt = ExtractPromptExcerpt(ex.UserPrompt);
                         if (!rec.RecordedObservationEventsIncluded.HasValue)
                         {
@@ -492,13 +498,19 @@ namespace LuanShi.Engine
             return list;
         }
 
+        public static string SanitizePromptText(string prompt)
+        {
+            if (string.IsNullOrEmpty(prompt)) return "";
+            return Regex.Replace(prompt, @"(api_key|password|secret|bearer)\s*[=:]\s*[\w\-\.]+", "$1=<redacted>", RegexOptions.IgnoreCase);
+        }
+
         public static string ExtractPromptExcerpt(string userPrompt)
         {
             if (string.IsNullOrEmpty(userPrompt)) return "";
-            string sanitized = Regex.Replace(userPrompt, @"(api_key|password|secret|bearer)\s*[=:]\s*[\w\-\.]+", "$1=<redacted>", RegexOptions.IgnoreCase);
+            string sanitized = SanitizePromptText(userPrompt);
             int start = sanitized.IndexOf("TURN CONTEXT", StringComparison.OrdinalIgnoreCase);
             if (start < 0) start = 0;
-            int len = Math.Min(600, sanitized.Length - start);
+            int len = Math.Min(DemoDisclosurePolicy.UiPromptExcerptMaxChars, sanitized.Length - start);
             string excerpt = sanitized.Substring(start, len).Trim();
             if (start + len < sanitized.Length) excerpt += " ...";
             return excerpt;

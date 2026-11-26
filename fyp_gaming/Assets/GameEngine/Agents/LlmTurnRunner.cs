@@ -100,6 +100,9 @@ namespace LuanShi.Engine
         public string LastResult { get; private set; }
         public string LastPromptVersion { get; private set; }
         public string LastObservationHash { get; private set; }
+        public int LastObservationChars { get; private set; }
+        public string LastSystemPrompt { get; private set; }
+        public string LastUserPrompt { get; private set; }
         public string LastPromptExcerpt { get; private set; }
         public string LastResponseText { get; private set; }
         public int? LastInputTokens { get; private set; }
@@ -198,6 +201,9 @@ namespace LuanShi.Engine
             LastResult = null;
             LastPromptVersion = null;
             LastObservationHash = null;
+            LastObservationChars = 0;
+            LastSystemPrompt = null;
+            LastUserPrompt = null;
             LastPromptExcerpt = null;
             LastResponseText = null;
             LastInputTokens = null;
@@ -509,6 +515,9 @@ namespace LuanShi.Engine
             RecordExperimentSettings(promptVersion, schemaHash);
             LastPromptVersion = promptVersion;
             LastObservationHash = Hash(observationJson);
+            LastObservationChars = observationJson != null ? observationJson.Length : 0;
+            LastSystemPrompt = ReplayLoader.SanitizePromptText(system);
+            LastUserPrompt = ReplayLoader.SanitizePromptText(user);
             LastPromptExcerpt = ReplayLoader.ExtractPromptExcerpt(user);
             SpatialTruncationReport requestSpatialTruncation = LastSpatialTruncation;
             // The exact prompt is captured before I/O, so a transport failure still leaves evidence.

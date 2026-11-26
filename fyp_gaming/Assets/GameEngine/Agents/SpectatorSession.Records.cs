@@ -77,6 +77,9 @@ namespace LuanShi.Engine
         public Dictionary<string, string> ConsequencesBySeat { get; internal set; }
         public string PromptVersion { get; internal set; }
         public string ObservationHash { get; internal set; }
+        public int? ObservationJsonChars { get; internal set; }
+        public string SystemPrompt { get; internal set; }
+        public string UserPrompt { get; internal set; }
         public string PromptExcerpt { get; internal set; }
         public string ResponseText { get; internal set; }
         public string ContextReportJson { get; internal set; }

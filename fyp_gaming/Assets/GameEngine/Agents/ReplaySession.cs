@@ -487,11 +487,11 @@ namespace LuanShi.Engine
                 replayedParseOk, replayedOk, lastErr, beforeBySeat, afterBySeat);
             _eventFeed.Add(feedEvt);
             _lastAppliedRequestIndex = _currentRequestIndex;
-            OnEventReplayed?.Invoke(feedEvt);
 
             _currentRequestIndex++;
             if (_currentRequestIndex >= _bundle.Requests.Count)
             {
+                OnEventReplayed?.Invoke(feedEvt);
                 FinishReplay();
                 if (_hasDivergence && PauseOnDivergence) _state = ReplayState.Paused;
                 return true;
@@ -519,6 +519,7 @@ namespace LuanShi.Engine
                 _turnOpen = true;
             }
 
+            OnEventReplayed?.Invoke(feedEvt);
             if (_hasDivergence && PauseOnDivergence) _state = ReplayState.Paused;
             return true;
         }

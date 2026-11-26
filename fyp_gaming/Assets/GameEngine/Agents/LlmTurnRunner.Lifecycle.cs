@@ -41,6 +41,13 @@ namespace LuanShi.Engine
             LastSummary = null;
             LastCommandJson = null;
             LastResult = null;
+            LastPromptVersion = null;
+            LastObservationHash = null;
+            LastObservationChars = 0;
+            LastSystemPrompt = null;
+            LastUserPrompt = null;
+            LastPromptExcerpt = null;
+            LastResponseText = null;
             LastSpatialTruncation = null;
             LastSpatialSeatId = null;
             FailureReason = null;

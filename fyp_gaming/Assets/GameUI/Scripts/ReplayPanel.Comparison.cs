@@ -47,30 +47,49 @@ namespace LuanShi
             GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Observation Hashes: {rpt.ObservationHashesMatched}/{rpt.TotalRequests} matched ({rpt.ObservationHashMismatches} mismatches)", uiSmall);
             rowY += 15f;
 
-            string weiG = FormatDiffField(rpt.WeiFinalGold, rpt.WeiExpectedGold, rpt.WeiExpectedScore, "gold");
-            string weiF = FormatDiffField(rpt.WeiFinalFood, rpt.WeiExpectedFood, rpt.WeiExpectedScore, "food");
-            string weiP = FormatDiffField(rpt.WeiFinalPop, rpt.WeiExpectedPop, rpt.WeiExpectedScore, "population");
-            string weiGar = FormatDiffField(rpt.WeiFinalGarrison, rpt.WeiExpectedGarrison, rpt.WeiExpectedScore, "garrison");
-            GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Wei Final: Gold {weiG}, Food {weiF}, Pop {weiP}, Gar {weiGar}", uiSmall);
+            bool maskWei = IsForeignSeatHiddenInView("seat-0");
+            bool maskShu = IsForeignSeatHiddenInView("seat-1");
+
+            if (maskWei)
+                GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), "Wei Final: hidden in locked seat view (fog)", uiSmall);
+            else
+            {
+                string weiG = DemoEvidenceFormatter.FormatDiffField(rpt.WeiFinalGold, rpt.WeiExpectedGold, rpt.WeiExpectedScore, "gold");
+                string weiF = DemoEvidenceFormatter.FormatDiffField(rpt.WeiFinalFood, rpt.WeiExpectedFood, rpt.WeiExpectedScore, "food");
+                string weiP = DemoEvidenceFormatter.FormatDiffField(rpt.WeiFinalPop, rpt.WeiExpectedPop, rpt.WeiExpectedScore, "population");
+                string weiGar = DemoEvidenceFormatter.FormatDiffField(rpt.WeiFinalGarrison, rpt.WeiExpectedGarrison, rpt.WeiExpectedScore, "garrison");
+                GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Wei Final: Gold {weiG}, Food {weiF}, Pop {weiP}, Gar {weiGar}", uiSmall);
+            }
             rowY += 15f;
 
-            string shuG = FormatDiffField(rpt.ShuFinalGold, rpt.ShuExpectedGold, rpt.ShuExpectedScore, "gold");
-            string shuF = FormatDiffField(rpt.ShuFinalFood, rpt.ShuExpectedFood, rpt.ShuExpectedScore, "food");
-            string shuP = FormatDiffField(rpt.ShuFinalPop, rpt.ShuExpectedPop, rpt.ShuExpectedScore, "population");
-            string shuGar = FormatDiffField(rpt.ShuFinalGarrison, rpt.ShuExpectedGarrison, rpt.ShuExpectedScore, "garrison");
-            GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Shu Final: Gold {shuG}, Food {shuF}, Pop {shuP}, Gar {shuGar}", uiSmall);
+            if (maskShu)
+                GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), "Shu Final: hidden in locked seat view (fog)", uiSmall);
+            else
+            {
+                string shuG = DemoEvidenceFormatter.FormatDiffField(rpt.ShuFinalGold, rpt.ShuExpectedGold, rpt.ShuExpectedScore, "gold");
+                string shuF = DemoEvidenceFormatter.FormatDiffField(rpt.ShuFinalFood, rpt.ShuExpectedFood, rpt.ShuExpectedScore, "food");
+                string shuP = DemoEvidenceFormatter.FormatDiffField(rpt.ShuFinalPop, rpt.ShuExpectedPop, rpt.ShuExpectedScore, "population");
+                string shuGar = DemoEvidenceFormatter.FormatDiffField(rpt.ShuFinalGarrison, rpt.ShuExpectedGarrison, rpt.ShuExpectedScore, "garrison");
+                GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Shu Final: Gold {shuG}, Food {shuF}, Pop {shuP}, Gar {shuGar}", uiSmall);
+            }
             rowY += 15f;
 
             if (rpt.RawScoreboardMismatches != null && rpt.RawScoreboardMismatches.Count > 0)
             {
-                GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Scoreboard Deltas: {rpt.RawScoreboardMismatches.Count} mismatching entries detected", uiReason);
+                string mismatchLine = (maskWei || maskShu)
+                    ? $"Scoreboard Deltas: {rpt.RawScoreboardMismatches.Count} mismatching entries detected (opponent figures hidden in locked seat view)"
+                    : $"Scoreboard Deltas: {rpt.RawScoreboardMismatches.Count} mismatching entries detected";
+                GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), mismatchLine, uiReason);
                 rowY += 15f;
             }
             if (rpt.ProposedFloatingPointNotes != null)
             {
                 for (int n = 0; n < rpt.ProposedFloatingPointNotes.Count; n++)
                 {
-                    GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), rpt.ProposedFloatingPointNotes[n], uiHint);
+                    string note = (maskWei || maskShu)
+                        ? "Floating-point/scoreboard note hidden in locked seat view."
+                        : rpt.ProposedFloatingPointNotes[n];
+                    GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), note, uiHint);
                     rowY += 15f;
                 }
             }
@@ -82,25 +101,13 @@ namespace LuanShi
             rowY += 18f;
             GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Direct Observations: {rpt.DirectObservationMatched}/{rpt.DirectObservationCount} matched", uiSmall);
             rowY += 15f;
-            GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Command Inferred: {rpt.CommandInferredMatched}/{rpt.CommandInferredCount} matched (army-shu-4 moved to (21,1))", uiSmall);
+            GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f),
+                $"Command Inferred: {rpt.CommandInferredMatched}/{rpt.CommandInferredCount} matched ({DemoEvidenceFormatter.MaskForeignCommandInferredNote(_demoPerspectiveSeat)})",
+                uiSmall);
             rowY += 15f;
             GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Unverified Scene Setup: {rpt.UnverifiedSceneSetupCount} neutral entities (city-south, watch-tower-1 in fog)", uiSmall);
 
             GUI.EndScrollView();
-        }
-
-        private static string FormatDiffField(int actual, int expected, ReplaySeatScore expScore, string field)
-        {
-            if (expScore == null) return $"{actual} (exp unknown, delta unknown)";
-            if (expScore.MissingFields != null)
-            {
-                for (int i = 0; i < expScore.MissingFields.Count; i++)
-                    if (string.Equals(expScore.MissingFields[i], field, StringComparison.Ordinal))
-                        return $"{actual} (exp unknown, delta unknown)";
-            }
-            int delta = actual - expected;
-            string dStr = delta == 0 ? "0" : (delta > 0 ? $"+{delta}" : delta.ToString());
-            return $"{actual} (exp {expected}, delta {dStr})";
         }
 
         void DrawReplaySeasonSummaries(float x, float y, float width, float height)

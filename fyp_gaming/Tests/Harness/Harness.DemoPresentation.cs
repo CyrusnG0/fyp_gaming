@@ -16,6 +16,9 @@ internal static partial class Harness
         TestSpectatorAlignmentPrivacyAndStatus();
         TestIncompleteAndMismatchStatusLabels();
         TestTruncationFormatting();
+        TestEvidenceLabelsAndPayloads();
+        TestPerspectivePrivacyAndActingLabels();
+        TestAlignmentAndUnavailableStates();
     }
 
     private static void TestPersonaNonInferenceAndMissingExplanation()
@@ -331,10 +334,234 @@ internal static partial class Harness
         string cr = "{\"trim_level\":3,\"prompt_chars\":39940,\"max_prompt_chars\":40000,\"sections\":[{\"name\":\"observation events (newest kept)\",\"included\":30,\"available\":87,\"truncated\":true},{\"name\":\"other factions' private information\",\"included\":0,\"available\":null,\"truncated\":false}]}";
         string st = "{\"truncated\":true,\"reason\":\"provider_char_limit\",\"move_options_dropped\":162,\"visible_rows_dropped\":11}";
         string formatted = DemoDisclosurePolicy.FormatTruncationSummary(cr, st, 30, 87);
-        Check(formatted.Contains("Trim level 3") && formatted.Contains("events 30/87 (truncated)")
-              && formatted.Contains("move options dropped=162"),
-            "[DEMO-PRES] truncation summary formats trim level, kept/available counts and spatial drops");
-        Check(DemoDisclosurePolicy.FormatTruncationSummary(null, null, null, null).Contains("not recorded"),
-            "[DEMO-PRES] missing truncation telemetry explicitly states not recorded");
+        Check(formatted.Contains("Assembly trim level 3") && formatted.Contains("events 30/87 (trimmed by prompt assembly)")
+              && formatted.Contains("Spatial assembly truncation: reason=provider_char_limit, move options dropped=162"),
+            "[DEMO-PRES] truncation summary formats assembly trim level, kept/available counts and spatial drops");
+        string missing = DemoDisclosurePolicy.FormatTruncationSummary(null, null, null, null);
+        Check(missing.Contains("Model prompt-assembly truncation: unavailable") && missing.Contains("not recorded"),
+            "[DEMO-PRES] missing truncation telemetry explicitly states unavailable and not recorded");
+    }
+
+    private static void TestEvidenceLabelsAndPayloads()
+    {
+        string userPrompt = "HEADER\nTURN CONTEXT: Season 6 Shu treasury secret=abc\nSPATIAL CONTEXT: visible Wei army at (2,6) defender adjacent to Shu force";
+        string sysPrompt = "SYSTEM RULES: Three Kingdoms authoritative coordinator prompt text.";
+        string excerpt = ReplayLoader.ExtractPromptExcerpt(userPrompt);
+        Check(excerpt.Contains("<redacted>") && !excerpt.Contains("=abc"),
+            "[DEMO-PRES] ExtractPromptExcerpt redacts secret-like tokens");
+
+        string replayText = DemoEvidenceFormatter.FormatReplayEvidence(new ReplayEvidenceInput
+        {
+            Tag = "APPLIED REQUEST",
+            Season = 6,
+            SeatId = "seat-1",
+            Persona = "Pragmatic Strategist",
+            RequestIndex = 56,
+            DisplayNumber = 56,
+            ObservationChars = 11370,
+            ObservationHash = "deadbeef1234",
+            PromptVersion = "v3",
+            SystemPrompt = sysPrompt,
+            UserPrompt = userPrompt,
+            PromptExcerpt = excerpt,
+            ShowFullSystemPrompt = false,
+            ShowFullUserPrompt = false,
+            OutcomeLabel = "Accepted by engine",
+            CommandJson = "{\"type\":\"attack_army\"}",
+            InputTokens = 4000,
+            OutputTokens = 150,
+            LatencyMs = 800,
+        });
+        Check(!replayText.Contains("full model input", StringComparison.OrdinalIgnoreCase)
+              && !replayText.Contains("SEPARATE FULL INPUT SENT TO MODEL", StringComparison.OrdinalIgnoreCase),
+            "[DEMO-PRES] replay Evidence never labels excerpt or user prompt as full model input");
+        Check(replayText.Contains("[1. SAVED SEAT OBSERVATION JSON (partial fog-of-war state")
+              && replayText.Contains("[2. SYSTEM PROMPT]")
+              && replayText.Contains("showing UI preview excerpt")
+              && replayText.Contains("[3. RECORDED USER PROMPT (user message only — excludes system prompt)]")
+              && replayText.Contains($"Full recorded user prompt: available ({userPrompt.Length} chars")
+              && replayText.Contains("UI DISPLAY EXCERPT")
+              && replayText.Contains("NOT prompt-assembly truncation")
+              && replayText.Contains("[4. MODEL PROMPT-ASSEMBLY TRUNCATION REPORT]")
+              && replayText.Contains("Assembly-time trimming before model dispatch (distinct from UI preview clipping)"),
+            "[DEMO-PRES] replay Evidence clearly separates observation, system prompt, full vs excerpt user prompt, and assembly vs UI clipping");
+
+        string replayExpanded = DemoEvidenceFormatter.FormatReplayEvidence(new ReplayEvidenceInput
+        {
+            Tag = "APPLIED REQUEST",
+            Season = 6,
+            SeatId = "seat-1",
+            SystemPrompt = sysPrompt,
+            UserPrompt = userPrompt,
+            PromptExcerpt = excerpt,
+            ShowFullSystemPrompt = true,
+            ShowFullUserPrompt = true,
+        });
+        Check(replayExpanded.Contains("Status: full recorded system prompt")
+              && replayExpanded.Contains(sysPrompt)
+              && replayExpanded.Contains("-- FULL RECORDED USER PROMPT")
+              && replayExpanded.Contains("SPATIAL CONTEXT: visible Wei army at (2,6)"),
+            "[DEMO-PRES] expanded replay Evidence renders captured system prompt and full sanitized user prompt");
+
+        string replayMissing = DemoEvidenceFormatter.FormatReplayEvidence(new ReplayEvidenceInput
+        {
+            Tag = "APPLIED REQUEST",
+            Season = 1,
+            SeatId = "seat-0",
+            SystemPrompt = null,
+            UserPrompt = null,
+            PromptExcerpt = "TURN CONTEXT only excerpt",
+        });
+        Check(replayMissing.Contains("Status: unavailable (system prompt not captured in this record; user prompt below does NOT include system prompt)")
+              && replayMissing.Contains("Full recorded user prompt: unavailable (only UI preview excerpt captured in this view)"),
+            "[DEMO-PRES] missing system prompt and excerpt-only user prompt display explicit unavailable statuses");
+
+        string spectatorText = DemoEvidenceFormatter.FormatSpectatorEvidence(new SpectatorEvidenceInput
+        {
+            MaskForeign = false,
+            ProviderModel = "fake/fake",
+            ModeTag = "FAKE",
+            ElapsedText = "2s",
+            HonestStatusLabel = "Running",
+            RecordSeatId = "seat-0",
+            ObservationJsonChars = 512,
+            ObservationHash = "cafe1234",
+            SystemPrompt = sysPrompt,
+            UserPrompt = userPrompt,
+            PromptExcerpt = excerpt,
+            TotalRequests = 1,
+            RequestCap = 24,
+        });
+        Check(!spectatorText.Contains("full model input", StringComparison.OrdinalIgnoreCase)
+              && spectatorText.Contains("[2. SAVED SEAT OBSERVATION JSON (partial fog-of-war state")
+              && spectatorText.Contains("[3. SYSTEM PROMPT]")
+              && spectatorText.Contains("[4. RECORDED USER PROMPT (user message only — excludes system prompt)]")
+              && spectatorText.Contains("[5. MODEL PROMPT-ASSEMBLY TRUNCATION REPORT]"),
+            "[DEMO-PRES] spectator Evidence uses accurate separated section labels");
+
+        // Check ReplayLoader on real recording directory if LUANSHI_RUNS_DIR is set.
+        string envRuns = Environment.GetEnvironmentVariable(ReplayCatalog.RunsEnvVar);
+        if (!string.IsNullOrEmpty(envRuns))
+        {
+            ReplayOpenResult opened = ReplayCatalog.Open(ReplayCatalog.TreatyAttackRunId, new[] { envRuns }, null);
+            if (opened.Ok && opened.Bundle?.Requests != null && opened.Bundle.Requests.Count > 0)
+            {
+                ReplayRequestRecord first = opened.Bundle.Requests[0];
+                Check(!string.IsNullOrEmpty(first.SystemPrompt) && !string.IsNullOrEmpty(first.UserPrompt),
+                    "[DEMO-PRES] ReplayLoader populates both SystemPrompt and UserPrompt from real exchange records");
+            }
+        }
+    }
+
+    private static void TestPerspectivePrivacyAndActingLabels()
+    {
+        Check(DemoDisclosurePolicy.AudienceOverviewPolicy.Contains("Acting mode")
+              && DemoDisclosurePolicy.AudienceOverviewPolicy.Contains("active turn's fog view")
+              && DemoDisclosurePolicy.AudienceOverviewPolicy.Contains("NOT omniscient map")
+              && DemoDisclosurePolicy.AudienceOverviewPolicy.IndexOf("fully public", StringComparison.OrdinalIgnoreCase) < 0,
+            "[DEMO-PRES] Acting perspective label states precisely what Acting implements without claiming omniscient/public view");
+
+        Check(DemoDisclosurePolicy.SeatOverviewPolicy("Wei").Contains("Locked to Wei")
+              && DemoDisclosurePolicy.SeatOverviewPolicy("Wei").Contains("strict fog/privacy enforced"),
+            "[DEMO-PRES] Locked seat policy states strict fog/privacy enforcement");
+
+        string maskedReplayEv = DemoEvidenceFormatter.FormatReplayEvidence(new ReplayEvidenceInput
+        {
+            MaskForeign = true,
+            LockedPerspectiveSeat = "seat-0",
+            Tag = "APPLIED REQUEST",
+            Season = 6,
+            DisplayNumber = 56,
+            SystemPrompt = "SECRET SHU SYS",
+            UserPrompt = "SECRET SHU PROMPT",
+            PromptExcerpt = "SECRET SHU EXCERPT",
+            ResponseText = "SECRET SHU RAW",
+            CommandJson = "{\"type\":\"attack_army\"}",
+            ContextReportJson = "{\"trim_level\":2}",
+        });
+        Check(maskedReplayEv.Contains("hidden")
+              && !maskedReplayEv.Contains("SECRET SHU SYS")
+              && !maskedReplayEv.Contains("SECRET SHU PROMPT")
+              && !maskedReplayEv.Contains("SECRET SHU EXCERPT")
+              && !maskedReplayEv.Contains("SECRET SHU RAW")
+              && !maskedReplayEv.Contains("attack_army"),
+            "[DEMO-PRES] locked-seat replay Evidence masks opponent system/user prompt, excerpt, reply, command JSON & truncation");
+
+        string maskedSpecEv = DemoEvidenceFormatter.FormatSpectatorEvidence(new SpectatorEvidenceInput
+        {
+            MaskForeign = true,
+            ViewedSeatId = "seat-0",
+            RecordSeatId = "seat-1",
+            SystemPrompt = "SECRET OPP SYS",
+            UserPrompt = "SECRET OPP PROMPT",
+            PromptExcerpt = "SECRET OPP EXCERPT",
+            ResponseText = "SECRET OPP RAW",
+            CommandJson = "{\"type\":\"recruit\"}",
+            ObservationHash = "secret-hash-999",
+        });
+        Check(maskedSpecEv.Contains("hidden in locked seat view")
+              && !maskedSpecEv.Contains("SECRET OPP SYS")
+              && !maskedSpecEv.Contains("SECRET OPP PROMPT")
+              && !maskedSpecEv.Contains("SECRET OPP EXCERPT")
+              && !maskedSpecEv.Contains("SECRET OPP RAW")
+              && !maskedSpecEv.Contains("recruit")
+              && !maskedSpecEv.Contains("secret-hash-999"),
+            "[DEMO-PRES] locked-seat spectator Evidence masks opponent observation hash, prompts, raw reply & command JSON");
+
+        Check(!DemoEvidenceFormatter.MaskForeignCommandInferredNote("seat-0").Contains("army-shu-4")
+              && !DemoEvidenceFormatter.MaskForeignCommandInferredNote("seat-0").Contains("(21,1)")
+              && DemoEvidenceFormatter.MaskForeignCommandInferredNote("seat-1").Contains("army-shu-4")
+              && DemoEvidenceFormatter.MaskForeignCommandInferredNote(null).Contains("army-shu-4"),
+            "[DEMO-PRES] locked Wei comparison masks hidden Shu inferred army location while Shu/Acting retain it");
+
+        var missingScore = new ReplaySeatScore { SeatId = "seat-1", MissingFields = new[] { "food" } };
+        Check(DemoEvidenceFormatter.FormatDiffField(120, 0, missingScore, "food").Contains("unavailable")
+              && DemoEvidenceFormatter.FormatDiffField(120, 0, null, "gold").Contains("unavailable"),
+            "[DEMO-PRES] comparison diff renders unestablished expected/delta explicitly as unavailable");
+    }
+
+    private static void TestAlignmentAndUnavailableStates()
+    {
+        string provFailConseq = DemoActionDescriber.BuildConsequences(
+            null, false, false, false, false, false, "timeout", "seat-0",
+            null, null, null, null, false, null, null, null, isProviderFailure: true);
+        string emptyConseq = DemoActionDescriber.BuildConsequences(
+            null, false, false, false, false, false, null, "seat-0",
+            null, null, null, null, false, null, null, null, isEmptyResponse: true);
+        string unrecordedConseq = DemoActionDescriber.BuildConsequences(
+            new ActionCommand { Type = ActionType.LevyTax, TargetId = "city-a" },
+            false, false, true, false, false, null, "seat-0",
+            null, null, null, null, false, null, null, null);
+        Check(provFailConseq.Contains("provider/transport failure")
+              && emptyConseq.Contains("empty model response")
+              && unrecordedConseq.Contains("Outcome unestablished")
+              && unrecordedConseq.Contains("unavailable"),
+            "[DEMO-PRES] consequence builder distinguishes provider failure, empty reply, and unrecorded outcomes");
+
+        // Verify SpectatorSession populates SystemPrompt/UserPrompt/ObservationJsonChars on recorded action entry.
+        var engine = BuildPaidShapeEngine(42, "spec-evidence");
+        var cfg = new LlmConfig { Provider = "fake", Model = "fake", MaxRequestsPerTurn = 4, RequestTimeoutMs = 1000 };
+        var fake = new FakeLlmTransport();
+        fake.EnqueueSuccess("{\"type\":\"levy_tax\",\"target_id\":\"city-wei\",\"summary\":\"Tax Capital\",\"reason\":\"Need gold\"}");
+        fake.EnqueueSuccess("{\"type\":\"end_turn\",\"summary\":\"Done\",\"reason\":\"End turn\"}");
+        var runner = new LlmTurnRunner(fake, cfg, null);
+        var session = new SpectatorSession(engine, runner, 1, 42);
+        session.Start();
+        for (int i = 0; i < 60 && session.State == SpectatorState.Running && session.ActionFeed.Count < 1; i++)
+        {
+            session.Tick();
+            Thread.Sleep(2);
+        }
+        SpectatorActionEntry entry = session.ActionFeed.Count > 0 ? session.ActionFeed[0] : null;
+        Check(entry != null
+              && !string.IsNullOrEmpty(entry.SystemPrompt)
+              && !string.IsNullOrEmpty(entry.UserPrompt)
+              && !string.IsNullOrEmpty(entry.PromptExcerpt)
+              && entry.ObservationJsonChars.HasValue && entry.ObservationJsonChars.Value > 0,
+            "[DEMO-PRES] SpectatorSession captures SystemPrompt, UserPrompt, PromptExcerpt, and ObservationJsonChars per action");
+        Check(entry != null
+              && entry.ConsequencesBySeat.TryGetValue("seat-1", out string shuView)
+              && shuView == DemoDisclosurePolicy.HiddenOpponentConsequence,
+            "[DEMO-PRES] SpectatorSession masks domestic opponent consequence in foreign seat view");
     }
 }

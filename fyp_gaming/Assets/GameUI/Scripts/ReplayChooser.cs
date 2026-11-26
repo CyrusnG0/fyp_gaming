@@ -53,12 +53,12 @@ namespace LuanShi
             if (_replayPresets == null) { _replayPresets = ReplayCatalog.LoadPresets(); RefreshReplayPresetStatus(); }
 
             GUI.Label(new Rect(x, y, width, 18f), "LOAD A RECORDED RUN", uiPanelTitle);
-            y += 22f;
-            GUI.Label(new Rect(x, y, width, 70f),
-                ReplayProvenanceLabels.ChooserHeader + " A run opens only if its local files are found and valid. "
-                + "Playback is paused while this list is open and stays paused when it closes; press Play to continue.",
-                uiSmallWrap);
-            y += 74f;
+            y += 20f;
+            string intro = ReplayProvenanceLabels.ChooserHeader + " A run opens only if its local files are found and valid. "
+                + "Playback is paused while this list is open and stays paused when it closes; press Play to continue.";
+            float introH = Mathf.Max(54f, uiSmallWrap.CalcHeight(new GUIContent(intro), width) + 4f);
+            GUI.Label(new Rect(x, y, width, introH), intro, uiSmallWrap);
+            y += introH + 4f;
 
             GUI.Label(new Rect(x, y + 2f, 54f, 20f), "Run ID", uiSmall);
             _replayRunInput = GUI.TextField(new Rect(x + 56f, y, width - 56f - 64f, 24f), _replayRunInput ?? "", 96, uiField);

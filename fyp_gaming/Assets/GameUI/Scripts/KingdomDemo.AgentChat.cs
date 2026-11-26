@@ -136,7 +136,7 @@ namespace LuanShi
             string footer = spectatorMode
                 ? (!string.IsNullOrEmpty(_demoPerspectiveSeat)
                     ? "Seat-filtered trace only\nNot shown to the models"
-                    : "Audience view (not shown to models)\nModel statements; not proven thought")
+                    : "Acting: active map + both-seat trace\nModel statements; not proven thought")
                 : "Your faction AI trace\nBrief explanations only";
             GUI.Label(new Rect(area.x + 120f, area.yMax - ChatFooterHeight + 2f,
                 area.width - 130f, ChatFooterHeight - 2f), footer, uiSmallWrap);

@@ -158,6 +158,7 @@ namespace LuanShi.Engine
         public int TotalRequests;
 
         public string ExchangeId;
+        public string SystemPrompt;
         public string UserPrompt;
         public string PromptExcerpt;
         public string ResponseContentText;
