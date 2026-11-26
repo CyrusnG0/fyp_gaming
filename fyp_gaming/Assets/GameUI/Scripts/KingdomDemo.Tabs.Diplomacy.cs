@@ -12,12 +12,15 @@ namespace LuanShi
         float DrawDiplomacyPanel(Rect p, GUIStyle body)
         {
             var wrap = new GUIStyle(body) { wordWrap = true };
-            var me = engine.State.FindFaction(currentSeat);
+            FactionView meView = obs != null ? obs.Faction(currentSeat) : null;
+            string myName = meView != null ? meView.Name : currentSeat;
+            int myOrders = obs != null ? obs.CommandPoints : 0;
+            int myPrestige = obs != null ? obs.Prestige : 0;
             var btn = new GUIStyle(uiButton) { fontSize = 14 };
 
             float y = p.y + 52;
             y += WrappedLabel(wrap,
-                $"Diplomacy ({me.Name})  Orders {me.CommandPoints}/{BalanceConfig.CommandPointsPerSeason}  Prestige {me.Prestige}" +
+                $"Diplomacy ({myName})  Orders {myOrders}/{BalanceConfig.CommandPointsPerSeason}  Prestige {myPrestige}" +
                 $"  Treaties {(obs != null ? obs.Treaties.Count : 0)}" +
                 $"  Pending proposals {(obs != null ? obs.Proposals.Count : 0)}", p.x + 20, y, 760, 22) + 4;
 

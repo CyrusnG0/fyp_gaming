@@ -1,0 +1,269 @@
+using System;
+using System.Collections.Generic;
+
+namespace LuanShi.Engine
+{
+    public sealed partial class ReplaySession
+    {
+        private int _lastAppliedRequestIndex = -1;
+
+        /// <summary>The most recently executed request record (null before the first step).</summary>
+        public ReplayRequestRecord LastAppliedRecord
+            => _lastAppliedRequestIndex >= 0 && _lastAppliedRequestIndex < _bundle.Requests.Count
+                ? _bundle.Requests[_lastAppliedRequestIndex]
+                : null;
+
+        /// <summary>The most recently applied feed event (null before the first step).</summary>
+        public ReplayFeedEvent LastAppliedFeedEvent
+            => _eventFeed.Count > 0 ? _eventFeed[_eventFeed.Count - 1] : null;
+
+        /// <summary>The upcoming unstepped request record (null once all requests have completed).</summary>
+        public ReplayRequestRecord NextQueuedRecord
+            => _currentRequestIndex >= 0 && _currentRequestIndex < _bundle.Requests.Count
+                ? _bundle.Requests[_currentRequestIndex]
+                : null;
+
+        /// <summary>True when replay observed hash/outcome/scoreboard mismatch or unestablished rules.</summary>
+        public bool HasMismatch
+            => _hasDivergence || (_finalReport != null && !_finalReport.RawExactMatch);
+
+        /// <summary>True when the recorded run stopped early or failed to complete its planned seasons.</summary>
+        public bool StoppedEarlyInRecording
+        {
+            get
+            {
+                if (_isIncompleteRun) return true;
+                ReplaySummaryData sum = _bundle != null ? _bundle.Summary : null;
+                if (sum == null) return false;
+                string st = sum.State ?? "";
+                if (string.Equals(st, "Paused", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(st, "Stopped", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(st, "Failed", StringComparison.OrdinalIgnoreCase))
+                    return true;
+                return sum.SeasonsPlanned > 0 && sum.SeasonsPlayed < sum.SeasonsPlanned;
+            }
+        }
+
+        /// <summary>Concise status distinguishing paused, completed, stopped early and replay mismatch.</summary>
+        public string HonestStatusLabel
+        {
+            get
+            {
+                if (_hasDivergence)
+                    return _isCompleted ? "Replay mismatch (discrepancies found)" : "Paused — replay mismatch";
+                if (_isCompleted)
+                {
+                    if (_finalReport != null && !_finalReport.RawExactMatch)
+                        return "Replay mismatch (discrepancies found)";
+                    if (StoppedEarlyInRecording)
+                        return "Stopped early (incomplete run)";
+                    if (_providerFailuresReplayed > 0 || _invalidResponsesReplayed > 0)
+                    {
+                        var errBits = new List<string>();
+                        if (_invalidResponsesReplayed > 0)
+                            errBits.Add(_invalidResponsesReplayed == 1 ? "1 empty/invalid reply" : $"{_invalidResponsesReplayed} empty/invalid replies");
+                        if (_providerFailuresReplayed > 0)
+                            errBits.Add(_providerFailuresReplayed == 1 ? "1 provider failure" : $"{_providerFailuresReplayed} provider failures");
+                        int sp = _bundle?.Summary?.SeasonsPlayed ?? 0;
+                        int spl = _bundle?.Summary?.SeasonsPlanned ?? 0;
+                        string seasonTag = spl > 0 ? $"Reached {sp}/{spl} seasons" : "Reached end";
+                        return $"{seasonTag} — NOT clean ({string.Join(", ", errBits)})";
+                    }
+                    return "Completed (verified clean match)";
+                }
+                if (_state == ReplayState.Playing) return "Playing";
+                return _currentRequestIndex == 0 ? "Paused at start" : "Paused";
+            }
+        }
+
+        /// <summary>
+        /// Recorded persona for a specific season and seat, or "unknown" when not recorded.
+        /// Never infers a persona from the faction name.
+        /// </summary>
+        public string PersonaFor(int season, string seatId)
+        {
+            if (_bundle?.Summary?.Turns == null || string.IsNullOrEmpty(seatId)) return "unknown";
+            foreach (var t in _bundle.Summary.Turns)
+            {
+                if (t != null && t.Season == season && string.Equals(t.SeatId, seatId, StringComparison.Ordinal))
+                    return DemoDisclosurePolicy.FormatPersona(t.PersonaId);
+            }
+            return "unknown";
+        }
+
+        /// <summary>Concise summary of recorded rule differences vs current live defaults (or unknown).</summary>
+        public string ConciseRuleDifferencesLabel()
+        {
+            var parts = new List<string>();
+            if (!_assaultTroopRatioRuleEstablished)
+                parts.Add("City assault rule: unknown (unestablished)");
+            else if (_assaultTroopRatioProvenance == AssaultTroopRatioRuleProvenance.HistoricalOldRulePreserved)
+                parts.Add("Historical rule: 3:1 city assault ratio preserved (differs from current default)");
+
+            if (!_visibleMarchRuleEstablished)
+                parts.Add("March visibility rule: unknown (unestablished)");
+            else if (_visibleMarchRuleProvenance == VisibleMarchRuleProvenance.LlmHostOnlyHistorical)
+                parts.Add("March visibility: LLM host enforced visible routes (shared rule unestablished for human)");
+
+            if (parts.Count == 0)
+                return "Rules: established and aligned with recorded bootstrap/summary.";
+            return string.Join(" | ", parts);
+        }
+
+        private Dictionary<string, Observation> CaptureSeatObservations()
+        {
+            var map = new Dictionary<string, Observation>(StringComparer.Ordinal);
+            if (_engine?.State?.Factions == null) return map;
+            foreach (FactionState fac in _engine.State.Factions)
+            {
+                if (fac == null || string.IsNullOrEmpty(fac.SeatId)) continue;
+                map[fac.SeatId] = _engine.Observe(fac.SeatId);
+            }
+            return map;
+        }
+
+        private string FormatOutcomeLabel(bool isInquiry, bool isNote, bool isEndTurn,
+            ReplayRequestRecord req, bool replayedParseOk, bool replayedOk, string replayedError)
+        {
+            if (isInquiry) return $"Consulted {req.InquiryTool}";
+            if (isNote) return "Saved private strategic note";
+            if (isEndTurn) return "Turn ended by model";
+            if (req.IsProviderFailure)
+                return $"Provider failure ({req.ErrorKind})";
+            if (req.IsEmptyResponse)
+                return "Empty model response";
+            if (!replayedParseOk)
+                return "Invalid model reply";
+            if (!req.ResultRecorded)
+                return "Outcome unrecorded";
+            return replayedOk
+                ? "Accepted by engine"
+                : ("Rejected by engine: " + (replayedError ?? "invalid order"));
+        }
+
+        private string FormatPlainRequestAction(bool isInquiry, bool isNote, bool isEndTurn,
+            ReplayRequestRecord req, ActionCommand parsedCmd, bool replayedParseOk, string fallbackSummary)
+        {
+            if (isInquiry) return $"Consulted {req.InquiryTool}";
+            if (isNote) return "Recorded private strategic note";
+            if (isEndTurn) return "Ended turn voluntarily";
+            if (req.IsProviderFailure || req.IsEmptyResponse || !replayedParseOk || parsedCmd == null)
+                return !string.IsNullOrEmpty(fallbackSummary) ? fallbackSummary : DescribeRequestAction(req);
+            return DemoActionDescriber.DescribePlain(parsedCmd, ResolveSeatName, ResolveCityName, ResolveArmyName);
+        }
+
+        private void PopulateStepConsequences(
+            ReplayFeedEvent evt,
+            ReplayRequestRecord req,
+            ActionCommand parsedCmd,
+            bool isEndTurn,
+            bool isInquiryOrNote,
+            bool replayedParseOk,
+            bool replayedOk,
+            string replayedError,
+            Dictionary<string, Observation> beforeBySeat,
+            Dictionary<string, Observation> afterBySeat)
+        {
+            beforeBySeat.TryGetValue(req.SeatId, out Observation actorBefore);
+            afterBySeat.TryGetValue(req.SeatId, out Observation actorAfter);
+            List<EventView> actorNewEvents = DemoActionDescriber.NewEventsSince(actorBefore, actorAfter);
+
+            evt.ConsequencesSummary = DemoActionDescriber.BuildConsequences(
+                parsedCmd, isEndTurn, isInquiryOrNote, replayedParseOk, replayedOk,
+                req.ResultRecorded, replayedError, req.SeatId,
+                actorBefore, actorAfter, actorNewEvents, actorNewEvents, true,
+                ResolveSeatName, ResolveCityName, ResolveArmyName);
+
+            var perSeat = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (_engine?.State?.Factions != null)
+            {
+                foreach (FactionState fac in _engine.State.Factions)
+                {
+                    if (fac == null || string.IsNullOrEmpty(fac.SeatId)) continue;
+                    beforeBySeat.TryGetValue(fac.SeatId, out Observation seatBefore);
+                    afterBySeat.TryGetValue(fac.SeatId, out Observation seatAfter);
+                    List<EventView> seatNewEvents = DemoActionDescriber.NewEventsSince(seatBefore, seatAfter);
+
+                    if (string.Equals(fac.SeatId, req.SeatId, StringComparison.Ordinal))
+                    {
+                        perSeat[fac.SeatId] = evt.ConsequencesSummary;
+                    }
+                    else if (isInquiryOrNote || req.IsProviderFailure || !replayedParseOk || !replayedOk || isEndTurn)
+                    {
+                        perSeat[fac.SeatId] = DemoDisclosurePolicy.HiddenOpponentConsequence;
+                    }
+                    else
+                    {
+                        perSeat[fac.SeatId] = BuildForeignSeatConsequence(
+                            seatBefore, seatAfter, seatNewEvents, fac.SeatId);
+                    }
+                }
+            }
+            evt.ConsequencesBySeat = perSeat;
+        }
+
+        private void PopulateRolloverConsequences(
+            ReplayFeedEvent evt,
+            Dictionary<string, Observation> postActionBySeat,
+            Dictionary<string, Observation> postRolloverBySeat)
+        {
+            if (evt == null || _engine?.State?.Factions == null) return;
+            var allEvents = new List<EventView>();
+            var seenSeq = new HashSet<int>();
+            var perSeat = new Dictionary<string, string>(StringComparer.Ordinal);
+
+            foreach (FactionState fac in _engine.State.Factions)
+            {
+                if (fac == null || string.IsNullOrEmpty(fac.SeatId)) continue;
+                postActionBySeat.TryGetValue(fac.SeatId, out Observation bObs);
+                postRolloverBySeat.TryGetValue(fac.SeatId, out Observation aObs);
+                List<EventView> newEvts = DemoActionDescriber.NewEventsSince(bObs, aObs);
+                string seatRoll = DemoActionDescriber.BuildRolloverConsequences(
+                    newEvts, ResolveSeatName, id => DemoActionDescriber.SeatCityName(aObs, id));
+                if (!string.IsNullOrEmpty(seatRoll)) perSeat[fac.SeatId] = seatRoll;
+                for (int i = 0; i < newEvts.Count; i++)
+                {
+                    if (newEvts[i] != null && seenSeq.Add(newEvts[i].Seq))
+                        allEvents.Add(newEvts[i]);
+                }
+            }
+
+            evt.RolloverConsequencesSummary = DemoActionDescriber.BuildRolloverConsequences(
+                allEvents, ResolveSeatName, ResolveCityName);
+            evt.RolloverConsequencesBySeat = perSeat;
+        }
+
+        private string BuildForeignSeatConsequence(Observation seatBefore, Observation seatAfter,
+            List<EventView> seatNewEvents, string viewerSeatId)
+        {
+            if (seatNewEvents == null || seatNewEvents.Count == 0)
+                return DemoDisclosurePolicy.HiddenOpponentConsequence;
+
+            var visibleEvents = new List<EventView>();
+            for (int i = 0; i < seatNewEvents.Count; i++)
+            {
+                EventView ev = seatNewEvents[i];
+                if (ev != null && !string.Equals(ev.EventType, "action", StringComparison.Ordinal))
+                    visibleEvents.Add(ev);
+            }
+            if (visibleEvents.Count == 0)
+                return DemoDisclosurePolicy.HiddenOpponentConsequence;
+
+            return DemoActionDescriber.BuildConsequences(
+                null, false, false, true, true, true, null, viewerSeatId,
+                null, null, visibleEvents, null, false,
+                ResolveSeatName,
+                id => DemoActionDescriber.SeatCityName(seatAfter ?? seatBefore, id),
+                id => DemoActionDescriber.SeatArmyName(seatAfter ?? seatBefore, id));
+        }
+
+        private string ResolveSeatName(string seatId)
+            => _engine?.State?.FindFaction(seatId)?.Name ?? seatId;
+
+        private string ResolveCityName(string cityId)
+            => _engine?.State?.FindCity(cityId)?.Name ?? cityId;
+
+        private string ResolveArmyName(string armyId)
+            => _engine?.State?.FindArmy(armyId)?.Name ?? armyId;
+    }
+}

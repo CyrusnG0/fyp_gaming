@@ -162,6 +162,15 @@ namespace LuanShi.Engine
         public string PromptExcerpt;
         public string ResponseContentText;
         public string RecordedExplanation;
+        public string RecordedSummary;
+        public string RecordedReason;
+        public string ContextReportJson;
+        public string SpatialTruncationJson;
+
+        public bool HasRecordedExplanation
+            => DemoDisclosurePolicy.CleanText(RecordedSummary) != null
+            || DemoDisclosurePolicy.CleanText(RecordedReason) != null
+            || DemoDisclosurePolicy.CleanText(RecordedExplanation) != null;
 
         public bool IsProviderFailure
             => !string.IsNullOrEmpty(ErrorKind) && !string.Equals(ErrorKind, "None", StringComparison.Ordinal);
@@ -178,16 +187,55 @@ namespace LuanShi.Engine
         public string Faction;
         public int Season;
         public int RequestIndex;
+        public int TotalRequestsIndex;
+        public string PersonaId;
         public string ActionType;
         public string ActionSummary;
+        public string ActionPlainText;
         public string CommandJson;
+        public bool ParseOk;
         public bool ResultOk;
+        public bool ResultRecorded;
         public string ResultText;
+        public string OutcomeLabel;
         /// <summary>The model's own written explanation: a statement, not verified private reasoning.</summary>
         public string Explanation;
+        public string SummaryText;
+        public string ReasonText;
+        public bool HasRecordedExplanation;
+        public string ConsequencesSummary;
+        public string RolloverConsequencesSummary;
+        public Dictionary<string, string> ConsequencesBySeat;
+        public Dictionary<string, string> RolloverConsequencesBySeat;
         /// <summary>Provider-reported reasoning-token count for the request; null when none was reported.</summary>
         public int? ReasoningTokens;
         public string ObservationHash;
+
+        public string PlainActionOrSummary()
+            => !string.IsNullOrEmpty(ActionPlainText) ? ActionPlainText : (ActionSummary ?? "unknown");
+
+        public string ExplanationOrNone()
+            => DemoDisclosurePolicy.FormatModelExplanation(SummaryText, ReasonText, Explanation);
+
+        public string ConsequenceForPerspective(string pinnedSeatId)
+        {
+            if (!string.IsNullOrEmpty(pinnedSeatId)
+                && ConsequencesBySeat != null
+                && ConsequencesBySeat.TryGetValue(pinnedSeatId, out string seatText))
+            {
+                if (!string.IsNullOrEmpty(pinnedSeatId)
+                    && RolloverConsequencesBySeat != null
+                    && RolloverConsequencesBySeat.TryGetValue(pinnedSeatId, out string seatRoll)
+                    && !string.IsNullOrEmpty(seatRoll))
+                {
+                    return seatText + " | " + seatRoll;
+                }
+                return seatText;
+            }
+            if (!string.IsNullOrEmpty(RolloverConsequencesSummary))
+                return (ConsequencesSummary ?? "No delta recorded.") + " | " + RolloverConsequencesSummary;
+            return !string.IsNullOrEmpty(ConsequencesSummary) ? ConsequencesSummary : "Delta unavailable.";
+        }
 
         /// <summary>
         /// The one-line display of the model's statement and the provider's reasoning-token count, always

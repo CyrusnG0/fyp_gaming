@@ -16,6 +16,8 @@ namespace LuanShi.Engine
             public string ExchangeId;
             public string UserPrompt;
             public string ContentText;
+            public string Summary;
+            public string Reason;
             public string Explanation;
             public bool HasResultEvent;
             public int? ReasoningTokens;
@@ -258,6 +260,8 @@ namespace LuanShi.Engine
                         {
                             string summary = GetString(ctObj, "summary", null);
                             string reason = GetString(ctObj, "reason", null);
+                            rec.Summary = string.IsNullOrEmpty(summary) ? null : summary;
+                            rec.Reason = string.IsNullOrEmpty(reason) ? null : reason;
                             if (!string.IsNullOrEmpty(summary)) rec.Explanation = summary;
                             else if (!string.IsNullOrEmpty(reason)) rec.Explanation = reason;
                             else rec.Explanation = "unknown";
@@ -441,6 +445,13 @@ namespace LuanShi.Engine
                     ExtractRecordedEventCapFromContextReport(obj, out int? crInc, out int? crAvail);
                     rec.RecordedObservationEventsIncluded = crInc;
                     rec.RecordedObservationEventsAvailable = crAvail;
+                    if (obj.TryGet("context_report", out JsonNode crRawNode) && crRawNode is JsonObject)
+                        rec.ContextReportJson = crRawNode.ToString();
+                    if (obj.TryGet("spatial_truncation", out JsonNode stRawNode) && stRawNode is JsonObject)
+                        rec.SpatialTruncationJson = stRawNode.ToString();
+
+                    string cmdSummary = ExtractFieldFromJson(rec.CommandJson, "summary") ?? ExtractFieldFromJson(rec.RawModelText, "summary");
+                    string cmdReason = ExtractFieldFromJson(rec.CommandJson, "reason") ?? ExtractFieldFromJson(rec.RawModelText, "reason");
 
                     string key = (rec.RequestIndex > 0 && !string.IsNullOrEmpty(rec.RunId) && !string.IsNullOrEmpty(rec.SeatId) && rec.Season > 0)
                         ? $"{rec.RunId}:{rec.SeatId}:{rec.Season}:{rec.RequestIndex}"
@@ -457,9 +468,11 @@ namespace LuanShi.Engine
                                 rec.RecordedObservationEventsAvailable = pAvail;
                         }
                         rec.ResponseContentText = !string.IsNullOrEmpty(ex.ContentText) ? ex.ContentText : rec.RawModelText;
+                        rec.RecordedSummary = !string.IsNullOrEmpty(ex.Summary) ? ex.Summary : cmdSummary;
+                        rec.RecordedReason = !string.IsNullOrEmpty(ex.Reason) ? ex.Reason : cmdReason;
                         string expl = (!string.IsNullOrEmpty(ex.Explanation) && ex.Explanation != "unknown")
                             ? ex.Explanation
-                            : ExtractExplanationFromJson(rec.CommandJson) ?? ExtractExplanationFromJson(rec.RawModelText);
+                            : (rec.RecordedSummary ?? rec.RecordedReason);
                         rec.RecordedExplanation = !string.IsNullOrEmpty(expl) ? expl : "unknown";
                         rec.ReasoningTokensReported = GetNullableInt(obj, "reasoning_tokens") ?? ex.ReasoningTokens;
                         rec.ReasoningContentChars = ex.ReasoningChars;
@@ -468,7 +481,9 @@ namespace LuanShi.Engine
                     else
                     {
                         rec.ResponseContentText = rec.RawModelText;
-                        rec.RecordedExplanation = ExtractExplanationFromJson(rec.CommandJson) ?? ExtractExplanationFromJson(rec.RawModelText);
+                        rec.RecordedSummary = cmdSummary;
+                        rec.RecordedReason = cmdReason;
+                        rec.RecordedExplanation = rec.RecordedSummary ?? rec.RecordedReason;
                         rec.ReasoningTokensReported = GetNullableInt(obj, "reasoning_tokens");
                     }
                     list.Add(rec);
@@ -487,6 +502,14 @@ namespace LuanShi.Engine
             string excerpt = sanitized.Substring(start, len).Trim();
             if (start + len < sanitized.Length) excerpt += " ...";
             return excerpt;
+        }
+
+        private static string ExtractFieldFromJson(string json, string field)
+        {
+            if (string.IsNullOrEmpty(json) || string.IsNullOrEmpty(field)) return null;
+            if (!StrictJson.TryParseLenientNumbers(json, out JsonNode n, out _) || !(n is JsonObject obj)) return null;
+            string value = GetString(obj, field, null);
+            return string.IsNullOrEmpty(value) ? null : value;
         }
 
         private static string ExtractExplanationFromJson(string json)

@@ -1,9 +1,8 @@
-// KingdomDemo (partial) — the researcher panel for the optional LLM-vs-LLM spectator pilot.
+// KingdomDemo (partial) — story-first side panel for LIVE SPECTATOR mode.
 //
-// It replaces the single-agent panel while spectatorMode is on and is docked on the right as a compact
-// side panel, leaving the centre of the map clear. Everything here is display only: the scoreboard
-// reads canonical state for the human researcher and is NEVER handed to the runner, a prompt or a
-// model. The map shows only the active seat's filtered observation (see KingdomDemo.Spectator.cs).
+// Shows which faction is acting, what seat-filtered observation is displayed, what action the model
+// chose alongside its own authored explanation, and what changed as a result. Developer telemetry
+// (token usage, file paths, truncation reports, prompt/response payloads) sits behind [Evidence].
 
 using System;
 using System.Globalization;
@@ -26,145 +25,170 @@ namespace LuanShi
             SpectatorSession session = spectatorSession;
             float x = area.x + PanelPadX;
             float width = area.width - PanelPadX * 2f;
+            float y = area.y + 8f;
 
-            GUI.Label(new Rect(area.x + PanelHeaderPadX, area.y + SpectatorTitleRowY,
-                               area.width - PanelHeaderPadX * 2f, 20f),
-                EllipsizeToWidth(uiPanelTitle, "LLM vs LLM pilot - domestic management",
-                                 area.width - PanelHeaderPadX * 2f), uiPanelTitle);
-
-            string provider = agentTransport != null
-                ? agentTransport.Provider + "/" + agentTransport.Model
-                : agentConfig != null ? agentConfig.Provider + "/" + agentConfig.Model
-                : "not configured";
-            provider = (agentFakeMode ? "FAKE  " : "LIVE  ") + provider;
-            GUI.Label(new Rect(x, area.y + SpectatorProviderRowY, width, 14f),
-                EllipsizeToWidth(uiSmall, provider, width), uiSmall);
+            string title = agentFakeMode ? "LIVE SPECTATOR (FAKE)" : "LIVE SPECTATOR";
+            GUI.Label(new Rect(x, y, width - 84f, 20f),
+                EllipsizeToWidth(uiPanelTitle, title, width - 84f), uiPanelTitle);
+            if (GUI.Button(new Rect(x + width - 80f, y, 80f, 20f),
+                _spectatorShowEvidence ? "Story view" : "Evidence", uiButton))
+                _spectatorShowEvidence = !_spectatorShowEvidence;
+            y += 22f;
 
             if (session == null)
             {
-                GUI.Label(new Rect(x, area.y + SpectatorStateRowY, width, 16f),
-                    EllipsizeToWidth(uiReason, "Unavailable: " + (spectatorSetupError ?? "spectator has not started"), width),
-                    uiReason);
-                GUI.Label(new Rect(x, area.y + SpectatorContextRowY, width, 16f),
-                    "Viewing " + ViewedFactionNameFromObservation() + "'s filtered observation", uiSmall);
+                GUI.Label(new Rect(x, y, width, 28f),
+                    "Unavailable: " + (spectatorSetupError ?? "spectator has not started"), uiReasonWrap);
+                y += 30f;
+                GUI.Label(new Rect(x, y, width, 28f),
+                    DemoDisclosurePolicy.SeatObservationLabel(ViewedFactionNameFromObservation()), uiSmallWrap);
                 DrawSpectatorControls(area, null);
                 return;
             }
 
-            string state = SpectatorStateName(session.State);
-            state += "  " + SpectatorElapsed(session);
-            GUI.Label(new Rect(x, area.y + SpectatorStateRowY, width, 16f),
-                EllipsizeToWidth(uiBody, state, width), uiBody);
+            string activeName = !string.IsNullOrEmpty(session.ActiveFactionName)
+                ? session.ActiveFactionName
+                : ViewedFactionNameFromObservation();
+            string personaSeat = !string.IsNullOrEmpty(session.ActiveSeatId) ? session.ActiveSeatId : currentSeat;
+            string persona = session.PersonaFor(personaSeat, agentConfig);
+            string statusLine = $"S{Mathf.Max(1, session.CurrentSeason)}/{session.SeasonsPlanned} ({BalanceConfig.SeasonName(Mathf.Max(1, session.CurrentSeason))}) | {activeName} (persona: {persona}) | {session.HonestStatusLabel}";
+            bool warnStatus = session.State == SpectatorState.Failed
+                || (session.State == SpectatorState.Paused && !string.Equals(session.PauseReason, "stopped by host", StringComparison.Ordinal));
+            GUI.Label(new Rect(x, y, width, 16f),
+                EllipsizeToWidth(warnStatus ? uiReason : uiSmall, statusLine, width),
+                warnStatus ? uiReason : uiSmall);
+            y += 18f;
 
-            DrawSeasonPips(area, session);
-            DrawFactionColumns(area, x, width, session);
-            DrawSpectatorRecent(area, x, width, session);
+            DrawDemoPerspectiveBar(x, ref y, width, session.ActiveSeatId, RefreshSpectatorView);
+            DrawSpectatorSeasonPipsCompact(x, y, width, session);
+            y += 10f;
+
+            float bodyBottom = area.y + SpectatorControlsRowY - 6f;
+            float bodyH = Mathf.Max(80f, bodyBottom - y);
+
+            if (_spectatorShowEvidence)
+            {
+                DrawSpectatorEvidence(x, y, width, bodyH, session);
+                DrawSpectatorControls(area, session);
+                return;
+            }
+
+            DrawSpectatorStoryView(x, y, width, bodyH, session);
             DrawSpectatorControls(area, session);
         }
 
-        /// <summary>
-        /// Two named, faction-coloured columns. The scoreboard comes from SpectatorSession, the
-        /// researcher-only aggregate; it is never given to a model. Each faction's last action and
-        /// decision wrap inside its own column.
-        /// </summary>
-        void DrawFactionColumns(Rect area, float x, float width, SpectatorSession session)
+        void DrawSpectatorStoryView(float x, float y, float width, float bodyH, SpectatorSession session)
+        {
+            SpectatorActionEntry latest = session.LatestActionEntry;
+            float cardH = Mathf.Min(122f, Mathf.Max(88f, bodyH * 0.56f));
+
+            if (latest == null)
+            {
+                string activeWho = !string.IsNullOrEmpty(session.ActiveFactionName) ? session.ActiveFactionName : "model";
+                string waiting = session.State == SpectatorState.Running
+                    ? $"Waiting for {activeWho}'s first decision..."
+                    : "No model actions have executed yet.";
+                DrawActionExplanationCard(x, y, width, cardH,
+                    $"{activeWho} — {session.HonestStatusLabel}",
+                    "No engine outcome yet",
+                    true,
+                    DemoDisclosurePolicy.NoExplanationRecorded,
+                    "No state change recorded yet.",
+                    null);
+            }
+            else
+            {
+                bool maskForeign = IsForeignSeatHiddenInView(latest.SeatId);
+                string header = maskForeign
+                    ? $"{latest.FactionName} (S{latest.Season}) — opponent turn"
+                    : $"{latest.FactionName} (S{latest.Season} R{latest.RequestIndex}) — {latest.PlainAction}";
+                string outcome = maskForeign
+                    ? (latest.ResultOk ? "Opponent action completed (details hidden in seat view)" : "Opponent turn update")
+                    : latest.OutcomeLabel;
+                string explanation = maskForeign
+                    ? DemoDisclosurePolicy.HiddenOpponentExplanation
+                    : latest.ExplanationOrNone();
+                string consequence = maskForeign
+                    ? latest.ConsequenceForPerspective(_demoPerspectiveSeat)
+                    : latest.ConsequenceForPerspective(null);
+                DrawActionExplanationCard(x, y, width, cardH,
+                    header, outcome, latest.ResultOk, explanation, consequence, null);
+            }
+            y += cardH + 4f;
+
+            float rem = Mathf.Max(0f, bodyH - (cardH + 4f));
+            if (rem >= 40f)
+            {
+                DrawSpectatorScoreStrip(x, y, width, session);
+                y += 38f;
+                rem -= 38f;
+            }
+
+            if (rem >= 26f)
+            {
+                DrawSpectatorRecentFeed(x, y, width, rem, session);
+            }
+        }
+
+        void DrawSpectatorScoreStrip(float x, float y, float width, SpectatorSession session)
         {
             int factions = Mathf.Min(2, engine.State.Factions.Count);
-            float columnWidth = (width - SpectatorColumnGap) * 0.5f;
+            float colW = (width - SpectatorColumnGap) * 0.5f;
             var scores = session.Scoreboard();
 
             for (int i = 0; i < factions; i++)
             {
-                FactionState faction = engine.State.Factions[i];
-                SpectatorScore score = scores.Find(s => s.SeatId == faction.SeatId);
-                float columnX = x + i * (columnWidth + SpectatorColumnGap);
-                Color color = factionColors.TryGetValue(faction.SeatId, out var factionColor)
-                    ? factionColor : Ink;
+                FactionState fac = engine.State.Factions[i];
+                SpectatorScore sc = scores.Find(s => s.SeatId == fac.SeatId);
+                float colX = x + i * (colW + SpectatorColumnGap);
+                Color color = factionColors.TryGetValue(fac.SeatId, out var fc) ? fc : Ink;
+                bool masked = IsForeignSeatHiddenInView(fac.SeatId);
 
-                var previous = uiPanelTitle.normal.textColor;
-                uiPanelTitle.normal.textColor = color;
-                string name = faction.Name + " (" + SpectatorControllerLabel(faction.SeatId) + ")";
-                GUI.Label(new Rect(columnX, area.y + SpectatorColumnsRowY, columnWidth, 20f),
-                          EllipsizeToWidth(uiPanelTitle, name, columnWidth), uiPanelTitle);
-                uiPanelTitle.normal.textColor = previous;
-
-                var previousSmall = uiSmall.normal.textColor;
+                var prev = uiSmall.normal.textColor;
                 uiSmall.normal.textColor = color;
-                string[] lines =
-                {
-                    $"Gold {score?.Gold ?? 0}  -  Food {score?.Food ?? 0}",
-                    $"Population {score?.Population ?? 0}",
-                    $"Garrison {score?.Garrison ?? 0}",
-                };
-                for (int row = 0; row < lines.Length; row++)
-                    GUI.Label(new Rect(columnX, area.y + SpectatorScoreRowY + row * SpectatorScoreRowGap,
-                                       columnWidth, SpectatorRowHeight),
-                              EllipsizeToWidth(uiSmall, lines[row], columnWidth), uiSmall);
-                uiSmall.normal.textColor = previousSmall;
+                GUI.Label(new Rect(colX, y, colW, 14f),
+                    EllipsizeToWidth(uiSmall, $"{fac.Name} ({SpectatorControllerLabel(fac.SeatId)})", colW), uiSmall);
+                uiSmall.normal.textColor = prev;
 
-                bool active = string.Equals(session.ActiveSeatId, faction.SeatId, StringComparison.Ordinal);
-                LlmTurnRunner runner = active ? session.Runner : null;
-                SpectatorTurnRecord record = LastRecordFor(session, faction.SeatId);
-                // An active seat uses only the current runner turn. Falling back to its previous
-                // record here would show stale decision/command/result rows at the start of a turn.
-                string commandJson = active ? runner?.LastCommandJson : record?.LastCommandJson;
-                string result = active ? runner?.LastResult : record?.LastResult;
-                string summary = active ? runner?.LastSummary : record?.LastSummary;
-                string endReason = active
-                    ? (runner != null && runner.EndReason != EndReason.None ? runner.EndReasonText : null)
-                    : record?.EndReasonText;
-
-                string type = SpectatorCommandField(commandJson, "type");
-                string target = SpectatorCommandField(commandJson, "target_id");
-                string action = string.IsNullOrEmpty(type) ? "-" : type
-                    + (string.IsNullOrEmpty(target) ? "" : " " + target);
-                GUI.Label(new Rect(columnX, area.y + SpectatorLastRowY, columnWidth, SpectatorRowHeight),
-                          EllipsizeToWidth(uiSmall, "Last: " + action, columnWidth), uiSmall);
-                string resultLine = "Result: " + SpectatorResultLabel(result)
-                    + (string.IsNullOrEmpty(endReason) ? "" : " | " + endReason);
-                float resultHeight = Mathf.Max(SpectatorDecisionLineHeight, TextLineHeight(uiSmallWrap))
-                                     * SpectatorResultLines;
-                DrawWrappedClampedLabel(
-                    new Rect(columnX, area.y + SpectatorResultRowY, columnWidth, resultHeight),
-                    resultLine, uiSmallWrap, SpectatorResultLines, endReason);
-                float decisionHeight = Mathf.Max(SpectatorDecisionLineHeight, TextLineHeight(uiSmallWrap))
-                                       * SpectatorDecisionLines;
-                DrawWrappedClampedLabel(
-                    new Rect(columnX, area.y + SpectatorDecisionRowY, columnWidth, decisionHeight),
-                    "Decision: " + (string.IsNullOrEmpty(summary) ? "-" : summary),
-                    uiSmallWrap, SpectatorDecisionLines, summary);
+                string line1 = masked
+                    ? "Resources: hidden (fog)"
+                    : $"G:{sc?.Gold ?? 0} F:{sc?.Food ?? 0} P:{sc?.Population ?? 0} Gar:{sc?.Garrison ?? 0}";
+                GUI.Label(new Rect(colX, y + 14f, colW, 14f),
+                    EllipsizeToWidth(uiMonoTiny, line1, colW), uiMonoTiny);
             }
         }
 
-        void DrawSpectatorRecent(Rect area, float x, float width, SpectatorSession session)
+        void DrawSpectatorRecentFeed(float x, float y, float width, float height, SpectatorSession session)
         {
-            GUI.Label(new Rect(x, area.y + SpectatorRecentHeaderRowY, width, 14f), "Recent actions", uiSmall);
-            var recent = session.RecentActions;
-            int firstRecent = Mathf.Max(0, recent.Count - SpectatorRecentLines);
-            for (int i = firstRecent; i < recent.Count; i++)
+            GUI.Label(new Rect(x, y, width, 14f), "Recent actions", uiSmall);
+            y += 14f;
+            var feed = session.ActionFeed;
+            int maxLines = Mathf.Min(3, Mathf.Max(0, Mathf.FloorToInt((height - 14f) / 14f)));
+            int start = Mathf.Max(0, feed.Count - maxLines);
+            for (int i = start; i < feed.Count; i++)
             {
-                float rowY = area.y + SpectatorRecentFirstRowY
-                             + (i - firstRecent) * SpectatorRecentLineHeight;
-                string line = (agentFakeMode ? "FAKE  " : "") + recent[i];
-                GUI.Label(new Rect(x, rowY, width, SpectatorRecentLineHeight),
-                          EllipsizeToWidth(uiMono, line, width), uiMono);
+                SpectatorActionEntry entry = feed[i];
+                bool masked = IsForeignSeatHiddenInView(entry.SeatId);
+                string text = masked
+                    ? $"S{entry.Season} {entry.FactionName}: (opponent details hidden in seat view)"
+                    : $"S{entry.Season} {entry.FactionName}: {entry.PlainAction} -> {(entry.ResultOk ? "ok" : "no")}";
+                GUI.Label(new Rect(x, y + (i - start) * 14f, width, 14f),
+                    EllipsizeToWidth(uiMonoTiny, text, width), uiMonoTiny);
             }
+        }
 
-            int cap = agentConfig != null ? agentConfig.MaxTotalRequests : 0;
-            bool tokensKnown = session.TotalInputTokens.HasValue && session.TotalOutputTokens.HasValue;
-            string tokens = tokensKnown
-                ? CompactCount(session.TotalInputTokens.Value) + " in / "
-                  + CompactCount(session.TotalOutputTokens.Value) + " out"
-                : "unknown";
-            string totals = $"Req {session.TotalRequests}/{cap} | tokens {tokens}";
-            GUI.Label(new Rect(x, area.y + SpectatorRequestsRowY, width, SpectatorTotalsRowHeight),
-                      totals, uiSmall);
-
-            string cost = session.CostUsd.HasValue
-                ? "cost: $" + session.CostUsd.Value.ToString("0.######", CultureInfo.InvariantCulture)
-                : "cost: unknown (provider)";
-            GUI.Label(new Rect(x, area.y + SpectatorCostRowY, width, SpectatorTotalsRowHeight),
-                      cost, uiSmall);
+        void DrawSpectatorSeasonPipsCompact(float x, float y, float width, SpectatorSession session)
+        {
+            int planned = Mathf.Max(1, Mathf.Min(session.SeasonsPlanned, 12));
+            float pipW = Mathf.Min(SpectatorPipWidth, (width - 80f) / planned);
+            for (int i = 0; i < planned; i++)
+            {
+                var pip = new Rect(x + i * pipW, y, Mathf.Max(4f, pipW - 3f), SpectatorPipHeight);
+                bool played = i < session.SeasonsPlayed;
+                bool current = !played && i == session.SeasonsPlayed
+                    && session.State != SpectatorState.Completed;
+                FillRect(pip, played ? AccentGold : current ? TabSelected : ButtonDisabled);
+            }
         }
 
         void DrawSpectatorControls(Rect area, SpectatorSession session)
@@ -186,12 +210,13 @@ namespace LuanShi
             SpectatorButton(new Rect(x + (buttonWidth + SpectatorButtonGap) * 2f, y, buttonWidth, SpectatorButtonHeight),
                             "+3 seasons", canExtend, () => ExtendSpectator(3));
 
-            string saved = string.IsNullOrEmpty(spectatorSummaryPath)
-                ? "Run record: not saved"
-                : spectatorSummaryPath.StartsWith("runs/", StringComparison.Ordinal)
-                    ? "Run record saved" : "Run record could not be saved";
+            string footerStatus = session != null && !string.IsNullOrEmpty(session.PauseReason) && session.State != SpectatorState.Running
+                ? "Status note: " + session.PauseReason
+                : (string.IsNullOrEmpty(spectatorSummaryPath) ? "Run record: pending"
+                    : spectatorSummaryPath.StartsWith("runs/", StringComparison.Ordinal)
+                        ? "Run record saved (see Evidence for path)" : "Run record save failed");
             DrawFittedLabel(new Rect(x, area.y + SpectatorSummaryRowY, width, SpectatorSummaryHeight),
-                            EllipsizeToWidth(uiMono, saved, width), uiMono, spectatorSummaryPath);
+                            EllipsizeToWidth(uiMono, footerStatus, width), uiMono, spectatorSummaryPath);
         }
 
         void DrawSpectatorTurnControl()
@@ -211,41 +236,13 @@ namespace LuanShi
             {
                 var previous = GUI.enabled;
                 GUI.enabled = false;
-                string label = session == null ? "Spectator"
-                    : session.State == SpectatorState.Completed ? "Pilot completed"
+                string label = session == null ? "Unavailable"
+                    : session.State == SpectatorState.Completed ? session.HonestStatusLabel
                     : session.State == SpectatorState.Failed ? "Pilot failed"
-                    : "Pilot starting";
-                GUI.Button(rect, label, uiButtonDisabled);
+                    : "Starting";
+                GUI.Button(rect, EllipsizeToWidth(uiSmall, label, EndTurnWidth - 8f), uiButtonDisabled);
                 GUI.enabled = previous;
             }
-        }
-
-        void DrawSeasonPips(Rect area, SpectatorSession session)
-        {
-            int planned = Mathf.Min(session.SeasonsPlanned, 12);
-            for (int i = 0; i < planned; i++)
-            {
-                var pip = new Rect(area.x + PanelPadX + i * SpectatorPipWidth,
-                                   area.y + SpectatorPipsRowY, 18f, SpectatorPipHeight);
-                bool played = i < session.SeasonsPlayed;
-                bool current = !played && i == session.SeasonsPlayed
-                    && session.State != SpectatorState.Completed;
-                FillRect(pip, played ? AccentGold : current ? TabSelected : ButtonDisabled);
-            }
-
-            float pipsEnd = area.x + PanelPadX + planned * SpectatorPipWidth;
-            if (session.SeasonsPlanned > 12)
-            {
-                GUI.Label(new Rect(pipsEnd, area.y + SpectatorPipsRowY - 5f, 30f, 14f),
-                    "+" + (session.SeasonsPlanned - 12), uiSmall);
-                pipsEnd += 30f;
-            }
-
-            string caption = $"Season {session.CurrentSeason} of {session.SeasonsPlanned}";
-            float captionX = pipsEnd + 6f;
-            float captionWidth = Mathf.Max(0f, area.x + area.width - PanelPadX - captionX);
-            GUI.Label(new Rect(captionX, area.y + SpectatorPipsRowY - 5f, captionWidth, 14f),
-                EllipsizeToWidth(uiSmall, caption, captionWidth), uiSmall);
         }
 
         void SpectatorButton(Rect rect, string label, bool enabled, Action action)
@@ -260,33 +257,12 @@ namespace LuanShi
             return index >= 0 && index < 26 ? "LLM " + (char)('A' + index) : "LLM";
         }
 
-        static string SpectatorStateName(SpectatorState state)
-        {
-            switch (state)
-            {
-                case SpectatorState.Running: return "Running";
-                case SpectatorState.Paused: return "Paused";
-                case SpectatorState.Completed: return "Completed";
-                case SpectatorState.Failed: return "Failed";
-                default: return "Starting";
-            }
-        }
-
         string SpectatorElapsed(SpectatorSession session)
         {
             DateTime end = session.EndedUtc ?? DateTime.UtcNow;
             double seconds = (end - session.StartedUtc).TotalSeconds;
             if (seconds < 0) seconds = 0;
             return Math.Round(seconds).ToString("0", CultureInfo.InvariantCulture) + "s";
-        }
-
-        static SpectatorTurnRecord LastRecordFor(SpectatorSession session, string seatId)
-        {
-            if (session == null || string.IsNullOrEmpty(seatId)) return null;
-            var records = session.TurnRecords;
-            for (int i = records.Count - 1; i >= 0; i--)
-                if (string.Equals(records[i].SeatId, seatId, StringComparison.Ordinal)) return records[i];
-            return null;
         }
 
         static string SpectatorCommandField(string json, string field)
@@ -299,18 +275,6 @@ namespace LuanShi
             return null;
         }
 
-        static string SpectatorResultLabel(string result)
-        {
-            if (string.IsNullOrEmpty(result)) return "-";
-            if (result == "ok" || result == "end_turn") return "ok";
-            if (result.StartsWith("invalid response", StringComparison.Ordinal)
-                || result.StartsWith("provider", StringComparison.Ordinal)
-                || result.StartsWith("failed", StringComparison.Ordinal))
-                return AgentShort(result, 46);
-            return "rejected: " + AgentShort(result, 40);
-        }
-
-        /// <summary>Short, non-clipped token totals that fit the dock at every demo resolution.</summary>
         static string CompactCount(long value)
         {
             if (value < 1000) return value.ToString(CultureInfo.InvariantCulture);

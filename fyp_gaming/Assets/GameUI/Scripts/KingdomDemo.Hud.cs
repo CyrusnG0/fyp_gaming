@@ -45,8 +45,8 @@ namespace LuanShi
             else if (spectatorMode)
             {
                 header = SpectatorHeaderLine();
-                detail = $"Domestic management only  |  Orders {orders}/{BalanceConfig.CommandPointsPerSeason}";
-                if (agentFakeMode) detail += "  |  FAKE";
+                string viewed = ViewedFactionNameFromObservation();
+                detail = $"{EnabledCapabilitiesSummary()}  |  Map & tabs: {viewed}'s observation (fog)  |  Orders {orders}/{BalanceConfig.CommandPointsPerSeason}";
             }
             else
             {
@@ -82,27 +82,16 @@ namespace LuanShi
         string SpectatorHeaderLine()
         {
             SpectatorSession session = spectatorSession;
+            string modeTag = agentFakeMode ? "LIVE SPECTATOR (FAKE)" : "LIVE SPECTATOR";
             string viewed = ViewedFactionNameFromObservation();
             if (session == null)
-                return "LLM vs LLM pilot - unavailable  |  viewing " + viewed;
+                return $"{modeTag} — Unavailable  |  Viewing: {viewed}";
 
-            int played = session.SeasonsPlayed;
-            switch (session.State)
-            {
-                case SpectatorState.Running:
-                    return "LLM vs LLM pilot  |  " +
-                           $"Season {session.CurrentSeason}/{session.SeasonsPlanned}  |  Active: {viewed} (LLM)";
-                case SpectatorState.Paused:
-                    string reason = string.IsNullOrEmpty(session.PauseReason)
-                        ? "no reason given" : session.PauseReason;
-                    return $"Pilot paused - {reason} - viewing {viewed}";
-                case SpectatorState.Completed:
-                    return $"Pilot completed - {played} seasons - viewing {viewed}";
-                case SpectatorState.Failed:
-                    return $"Pilot failed - {played} seasons - viewing {viewed}";
-                default:
-                    return "LLM vs LLM pilot - starting  |  viewing " + viewed;
-            }
+            string persona = session.PersonaFor(currentSeat, agentConfig);
+            string seatLabel = session.State == SpectatorState.Running && string.IsNullOrEmpty(_demoPerspectiveSeat)
+                ? $"Active: {viewed}"
+                : $"Viewing: {viewed}";
+            return $"{modeTag}  |  Season {session.CurrentSeason}/{session.SeasonsPlanned} ({BalanceConfig.SeasonName(Mathf.Max(1, session.CurrentSeason))})  |  {session.HonestStatusLabel}  |  {seatLabel} (Persona: {persona})";
         }
 
         /// <summary>The concept tabs. They are view switches, but order buttons live inside them, so the
@@ -169,7 +158,7 @@ namespace LuanShi
             if (uiInputLocked)
                 GUI.Label(new Rect(hintLeft, bar.y + StatusMessageRowY,
                                    StatusHintWidth, StatusMessageRowHeight),
-                          EllipsizeToWidth(uiReasonRight, replayMode ? "Replay: Space=Play/Pause, Right=Step Request, S=Season, R=Reset" : "Orders locked: " + LockedReason(), StatusHintWidth),
+                          EllipsizeToWidth(uiReasonRight, replayMode ? "Replay: Space=Play/Pause, Right=Step, S=Season, R=Reset" : "Orders locked: " + LockedReason(), StatusHintWidth),
                           uiReasonRight);
             else
                 GUI.Label(new Rect(hintLeft, bar.y + StatusMessageRowY,

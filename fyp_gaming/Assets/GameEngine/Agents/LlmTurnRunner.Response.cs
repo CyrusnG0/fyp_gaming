@@ -126,6 +126,10 @@ namespace LuanShi.Engine
 
             if (!response.Ok)
             {
+                LastSummary = null;
+                LastWrittenSummary = null;
+                LastWrittenReason = null;
+                LastCommandJson = null;
                 LastResult = Redact(ErrorText(response));
                 AddActivity("error", LastResult);
                 Status = "provider error: " + response.Error;
@@ -173,6 +177,10 @@ namespace LuanShi.Engine
             if (!parsed.Ok)
             {
                 InvalidThisTurn++;
+                LastSummary = null;
+                LastWrittenSummary = null;
+                LastWrittenReason = null;
+                LastCommandJson = null;
                 // An empty answer that already used the whole completion budget is an evidenced
                 // truncation, not a repairable schema mistake. Retrying at the same cap is the
                 // behaviour that produced consecutive empty replies in the recorded real run.
@@ -217,6 +225,8 @@ namespace LuanShi.Engine
             }
 
             LlmAction action = parsed.Action;
+            LastWrittenSummary = Limit(Redact(action.Summary), 200);
+            LastWrittenReason = Limit(Redact(action.Reason), 240);
             LastSummary = Limit(Redact(!string.IsNullOrEmpty(action.Summary) ? action.Summary : action.Reason), 200);
             _captureExplanation = LastSummary;
             AddActivity("decision", string.IsNullOrEmpty(LastSummary)

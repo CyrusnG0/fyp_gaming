@@ -31,6 +31,9 @@ namespace LuanShi
             selCity = null;
             selArmy = null;
             locationChoiceOpen = false;
+            _demoPerspectiveSeat = null;
+            _replayEvidenceShowVerification = false;
+            _replayEvidenceInspectNext = false;
             statusMsg = "Offline match replay — zero model calls; controls are docked on the right";
 
             _replayPresets = ReplayCatalog.LoadPresets();
@@ -88,13 +91,15 @@ namespace LuanShi
             engine = _replaySession.Engine;
             jsonFeed.Clear();
             _replayLastViewedSeat = "seat-0";
+            _demoPerspectiveSeat = null;
             _replaySyncedRequestIndex = -1;
             _replayFinalReportLogged = false;
             _replayShowProviderReasoning = false;
+            _replayEvidenceShowVerification = false;
+            _replayEvidenceInspectNext = false;
             _replayChooserOpen = false;
             ApplyReplayVisuals();
-            RefreshReplayView();
-            SyncSpectatorArmyVisuals();
+            SyncReplayBoardAndFog();
             Debug.Log("[Replay] initialized with " + _replayBundle.Requests.Count + " requests from " + runKey);
         }
 
@@ -113,8 +118,7 @@ namespace LuanShi
             if (_replaySession.CurrentRequestIndex != _replaySyncedRequestIndex)
             {
                 _replaySyncedRequestIndex = _replaySession.CurrentRequestIndex;
-                RefreshReplayView();
-                SyncSpectatorArmyVisuals();
+                SyncReplayBoardAndFog();
             }
 
             if (_replaySession.IsCompleted && !_replayFinalReportLogged)
@@ -155,17 +159,28 @@ namespace LuanShi
             else if (Input.GetKeyDown(KeyCode.Alpha4)) ReplaySetSpeed(4.0f);
         }
 
+        void SyncReplayBoardAndFog()
+        {
+            if (engine != null)
+            {
+                foreach (var kv in armyObjs)
+                    if (kv.Value != null && kv.Value.activeSelf && engine.State.FindArmy(kv.Key) == null)
+                        kv.Value.SetActive(false);
+            }
+            SyncSpectatorArmyVisuals();
+            RefreshReplayView();
+        }
+
         void RefreshReplayView()
         {
             if (engine == null) return;
-            string seat = _replaySession != null ? _replaySession.CurrentSeatId : null;
-            if (string.IsNullOrEmpty(seat)) seat = _replayLastViewedSeat;
-            if (string.IsNullOrEmpty(seat)) seat = currentSeat;
-            if (string.IsNullOrEmpty(seat)) seat = "seat-0";
-            _replayLastViewedSeat = seat;
-            currentSeat = seat;
+            string acting = _replaySession != null ? _replaySession.CurrentSeatId : null;
+            if (!string.IsNullOrEmpty(acting)) _replayLastViewedSeat = acting;
+            string fallback = !string.IsNullOrEmpty(_replayLastViewedSeat) ? _replayLastViewedSeat
+                : (!string.IsNullOrEmpty(currentSeat) ? currentSeat : "seat-0");
+            currentSeat = EffectiveDemoSeat(!string.IsNullOrEmpty(acting) ? acting : fallback);
+            RebuildReplayBottomFeed();
             RefreshObservation();
-            ApplyFog();
         }
 
         void DismissReplayModals()
@@ -184,22 +199,24 @@ namespace LuanShi
         {
             if (_replaySession == null)
             {
-                return "OFFLINE REPLAY — " + (_replayInitError ?? "loading");
+                return "OFFLINE REPLAY (Unavailable) — " + (_replayInitError ?? "no run loaded");
             }
             string viewed = ViewedFactionNameFromObservation();
             int season = _replaySession.CurrentSeason;
             int total = _replaySession.TotalSeasons;
-            string state = _replaySession.IsCompleted ? "Completed" : _replaySession.IsPlaying ? "Playing" : "Paused";
-            return "OFFLINE REPLAY (LLM-only)  |  Season " + season + "/" + total + "  |  " + state + " (viewing " + viewed + ")";
+            string sTotal = total > 0 ? total.ToString() : "unknown";
+            string seasonName = BalanceConfig.SeasonName(Math.Max(1, season));
+            string persona = _replaySession.PersonaFor(season, currentSeat);
+            return $"OFFLINE REPLAY (LLM-only, 0 API calls)  |  Season {season}/{sTotal} ({seasonName})  |  {_replaySession.HonestStatusLabel}  |  Viewing: {viewed} (Persona: {persona})";
         }
 
         string ReplayDetailLine()
         {
-            if (_replaySession == null) return "Zero API calls (offline verification)";
-            int req = _replaySession.CurrentRequestIndex;
+            if (_replaySession == null) return "Zero API calls · mixed human/LLM replay unsupported";
+            int applied = _replaySession.EventFeed.Count;
             int totalReq = _replaySession.TotalRequests;
-            int matched = _replaySession.ObservationHashesMatched;
-            return "Zero API calls  |  Req " + req + "/" + totalReq + "  |  Obs matched " + matched + "/" + req;
+            string viewed = ViewedFactionNameFromObservation();
+            return $"Step {applied}/{totalReq}  |  Map & tabs: {viewed}'s observation (fog)  |  {_replaySession.ConciseRuleDifferencesLabel()}";
         }
 
         public string GetDisplayedSummarySnapshot()
@@ -220,8 +237,7 @@ namespace LuanShi
             if (_replaySession == null) return;
             _replaySession.StepSeason();
             _replaySyncedRequestIndex = _replaySession.CurrentRequestIndex;
-            RefreshReplayView();
-            SyncSpectatorArmyVisuals();
+            SyncReplayBoardAndFog();
         }
 
         void ReplayStepRequest()
@@ -229,8 +245,7 @@ namespace LuanShi
             if (_replaySession == null) return;
             _replaySession.StepRequest();
             _replaySyncedRequestIndex = _replaySession.CurrentRequestIndex;
-            RefreshReplayView();
-            SyncSpectatorArmyVisuals();
+            SyncReplayBoardAndFog();
         }
 
         void ReplayReset()
@@ -239,23 +254,40 @@ namespace LuanShi
             jsonFeed.Clear();
             _replaySession.Reset();
             engine = _replaySession.Engine;
+            _demoPerspectiveSeat = null;
             _replaySyncedRequestIndex = -1;
             _replayFinalReportLogged = false;
             ApplyReplayVisuals();
-            RefreshReplayView();
-            SyncSpectatorArmyVisuals();
+            SyncReplayBoardAndFog();
         }
 
         void HandleReplayEvent(ReplayFeedEvent evt)
         {
             if (evt == null) return;
-            string okMark = evt.ResultOk ? "✓ " : "✗ ";
-            string line = $"{okMark}[Replay S{evt.Season} {evt.Faction}] {evt.ActionSummary}";
-            // The explanation is what the model wrote, shown as its statement; the token count is the
-            // provider's own figure. Neither is verified private reasoning.
-            line += " — " + evt.StatementText();
-            jsonFeed.Add(line);
-            if (jsonFeed.Count > 4) jsonFeed.RemoveAt(0);
+            RebuildReplayBottomFeed();
+        }
+
+        void RebuildReplayBottomFeed()
+        {
+            jsonFeed.Clear();
+            var feed = _replaySession != null ? _replaySession.EventFeed : null;
+            if (feed == null || feed.Count == 0) return;
+            int start = Math.Max(0, feed.Count - 4);
+            for (int i = start; i < feed.Count; i++)
+            {
+                var evt = feed[i];
+                if (evt == null) continue;
+                if (IsForeignSeatHiddenInView(evt.SeatId))
+                {
+                    jsonFeed.Add($"[Replay S{evt.Season} {evt.Faction}] {evt.ConsequenceForPerspective(_demoPerspectiveSeat)}");
+                }
+                else
+                {
+                    string okMark = evt.ResultOk ? "✓ " : "✗ ";
+                    string exp = evt.HasRecordedExplanation ? evt.ExplanationOrNone() : DemoDisclosurePolicy.NoExplanationRecorded;
+                    jsonFeed.Add($"{okMark}[Replay S{evt.Season} {evt.Faction}] {evt.PlainActionOrSummary()} — {DemoDisclosurePolicy.ExplanationLabel}: {exp}");
+                }
+            }
         }
 
         void ReplaySetSpeed(float multiplier)

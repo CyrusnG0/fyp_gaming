@@ -140,6 +140,7 @@ internal static partial class Harness
         RunCombatMovementRehearsal();
         RunReplayBootstrap();
         RunReplayPaidMatch();
+        RunDemoPresentation();
         RunMarchPathCost();
 
         Console.WriteLine($"\n{passed} passed, {failed} failed");

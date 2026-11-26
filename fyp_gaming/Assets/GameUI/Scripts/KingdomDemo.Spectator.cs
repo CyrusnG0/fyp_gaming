@@ -40,7 +40,9 @@ namespace LuanShi
             selCity = null;
             selArmy = null;
             locationChoiceOpen = false;
-            statusMsg = "Spectator pilot - both seats are LLM-controlled; orders are locked";
+            statusMsg = "Live spectator — LLM-controlled factions; manual orders locked";
+            _demoPerspectiveSeat = null;
+            _spectatorShowEvidence = false;
             spectatorSummaryNotified = SpectatorState.NotStarted;
             spectatorSyncedTotalActions = -1;
             spectatorSyncedTurnActions = -1;
@@ -84,12 +86,14 @@ namespace LuanShi
             // SubmitAgentCommand (the single-LLM sync point) never sees them. Watch the conductor's
             // command counters and re-sync the banners whenever a command advanced.
             bool advanced = SpectatorCommandsAdvanced(session);
-            RefreshSpectatorView();
             if (advanced)
             {
+                foreach (var kv in armyObjs)
+                    if (kv.Value != null && kv.Value.activeSelf && engine.State.FindArmy(kv.Key) == null)
+                        kv.Value.SetActive(false);
                 SyncSpectatorArmyVisuals();
-                ApplyFog();   // a banner just created outside the viewed seat's sight stays hidden
             }
+            RefreshSpectatorView();
             UpdateSpectatorSummary(session);
         }
 
@@ -120,15 +124,15 @@ namespace LuanShi
             foreach (ArmyState army in engine.State.Armies) EnsureArmyVisual(army);
         }
 
-        /// <summary>Keeps the map on the active (or most recently active) seat's filtered observation.</summary>
+        /// <summary>Keeps the map on the selected perspective or active seat's filtered observation.</summary>
         void RefreshSpectatorView()
         {
             if (engine == null) return;
-            string seat = spectatorSession != null ? spectatorSession.ActiveSeatId : null;
-            if (string.IsNullOrEmpty(seat)) seat = spectatorLastActiveSeat;
-            if (string.IsNullOrEmpty(seat)) seat = currentSeat;
+            string active = spectatorSession != null ? spectatorSession.ActiveSeatId : null;
+            if (!string.IsNullOrEmpty(active)) spectatorLastActiveSeat = active;
+            string fallback = !string.IsNullOrEmpty(spectatorLastActiveSeat) ? spectatorLastActiveSeat : currentSeat;
+            string seat = EffectiveDemoSeat(!string.IsNullOrEmpty(active) ? active : fallback);
             if (string.IsNullOrEmpty(seat)) return;
-            spectatorLastActiveSeat = seat;
             currentSeat = seat;
             RefreshObservation();
         }

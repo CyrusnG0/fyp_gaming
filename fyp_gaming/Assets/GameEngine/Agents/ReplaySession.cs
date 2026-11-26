@@ -109,22 +109,7 @@ namespace LuanShi.Engine
                 ? _bundle.Requests[_currentRequestIndex]
                 : (_bundle.Requests.Count > 0 ? _bundle.Requests[_bundle.Requests.Count - 1] : null);
 
-        public string CurrentPersonaId
-        {
-            get
-            {
-                if (_bundle.Summary?.Turns != null)
-                {
-                    foreach (var t in _bundle.Summary.Turns)
-                        if (t.Season == _currentSeason && string.Equals(t.SeatId, _currentSeatId, StringComparison.Ordinal))
-                            return t.PersonaId;
-                    foreach (var t in _bundle.Summary.Turns)
-                        if (string.Equals(t.SeatId, _currentSeatId, StringComparison.Ordinal) && !string.IsNullOrEmpty(t.PersonaId))
-                            return t.PersonaId;
-                }
-                return "unrecorded";
-            }
-        }
+        public string CurrentPersonaId => PersonaFor(_currentSeason, _currentSeatId);
 
         public ReplaySession(ReplayBundle bundle, MapData hostMap = null)
         {
@@ -140,6 +125,7 @@ namespace LuanShi.Engine
         public void Reset()
         {
             _state = ReplayState.NotStarted; _stepTimer = 0f; _currentRequestIndex = 0;
+            _lastAppliedRequestIndex = -1;
             _currentTurnToken = 0; _currentSeatId = null; _turnOpen = false; _isCompleted = false;
             _hasDivergence = false; _divergenceSummary = null; _isIncompleteRun = false; _stopReason = null;
 
@@ -332,6 +318,8 @@ namespace LuanShi.Engine
                 return false;
             }
 
+            Dictionary<string, Observation> beforeBySeat = CaptureSeatObservations();
+
             bool isInquiry = !string.IsNullOrEmpty(req.InquiryTool);
             bool isNote = !isInquiry && IsDeliberationNoteRecord(req);
             string reqController = EffectiveControllerType(req);
@@ -467,6 +455,8 @@ namespace LuanShi.Engine
                     if (string.Equals(f.SeatId, req.SeatId, StringComparison.Ordinal)) { facName = f.Name; break; }
             }
 
+            Dictionary<string, Observation> afterBySeat = CaptureSeatObservations();
+            string lastErr = replayedOk ? null : (req.ResultError ?? parseError);
             var feedEvt = new ReplayFeedEvent
             {
                 Sequence = _eventFeed.Count + 1,
@@ -475,16 +465,28 @@ namespace LuanShi.Engine
                 Faction = facName,
                 Season = req.Season,
                 RequestIndex = req.RequestIndex,
+                TotalRequestsIndex = req.TotalRequests > 0 ? req.TotalRequests : (_currentRequestIndex + 1),
+                PersonaId = PersonaFor(req.Season, req.SeatId),
                 ActionType = actType,
                 ActionSummary = actSummary,
+                ActionPlainText = FormatPlainRequestAction(isInquiry, isNote, isEndTurn, req, parsedCmd, replayedParseOk, actSummary),
                 CommandJson = req.CommandJson,
+                ParseOk = replayedParseOk,
                 ResultOk = isEndTurn ? (req.ParseOk && req.ResultOk) : replayedOk,
+                ResultRecorded = req.ResultRecorded || isInquiry || isNote || isEndTurn,
                 ResultText = resText,
+                OutcomeLabel = FormatOutcomeLabel(isInquiry, isNote, isEndTurn, req, replayedParseOk, replayedOk, lastErr),
                 Explanation = req.RecordedExplanation,
+                SummaryText = req.RecordedSummary,
+                ReasonText = req.RecordedReason,
+                HasRecordedExplanation = req.HasRecordedExplanation,
                 ReasoningTokens = req.ReasoningTokensReported,
                 ObservationHash = req.ObservationHash
             };
+            PopulateStepConsequences(feedEvt, req, parsedCmd, isEndTurn, isInquiry || isNote,
+                replayedParseOk, replayedOk, lastErr, beforeBySeat, afterBySeat);
             _eventFeed.Add(feedEvt);
+            _lastAppliedRequestIndex = _currentRequestIndex;
             OnEventReplayed?.Invoke(feedEvt);
 
             _currentRequestIndex++;
@@ -506,6 +508,8 @@ namespace LuanShi.Engine
                 _currentTurnToken = _engine.BeginSeatTurn(nextReq.SeatId);
                 _currentSeatId = nextReq.SeatId;
                 _turnOpen = true;
+                Dictionary<string, Observation> postRolloverBySeat = CaptureSeatObservations();
+                PopulateRolloverConsequences(feedEvt, afterBySeat, postRolloverBySeat);
             }
             else if (nextReq.TurnToken != _currentTurnToken)
             {

@@ -153,6 +153,12 @@ namespace LuanShi
         private float DrawReplaySideSummary(ReplaySideSeasonSummary side, float rowY, float innerW)
         {
             if (side == null) return rowY;
+            if (IsForeignSeatHiddenInView(side.SeatId))
+            {
+                GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f),
+                    $"{side.Faction}: hidden in current seat-filtered view", uiSmall);
+                return rowY + 20f;
+            }
             GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f),
                 $"{side.Faction}: Food {side.BeforeFood}->{side.AfterFood}, Gold {side.BeforeGold}->{side.AfterGold} | Lookups: {side.LookupsDisplay}", uiSmall);
             rowY += 15f;

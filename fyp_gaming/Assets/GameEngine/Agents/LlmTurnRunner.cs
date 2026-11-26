@@ -93,9 +93,19 @@ namespace LuanShi.Engine
         public RunnerState State { get; private set; } = RunnerState.Idle;
         public string Status { get; private set; } = "idle";
         public string LastSummary { get; private set; }
+        public string LastWrittenSummary { get; private set; }
+        public string LastWrittenReason { get; private set; }
         public string CurrentPersonaId { get; private set; }
         public string LastCommandJson { get; private set; }
         public string LastResult { get; private set; }
+        public string LastPromptVersion { get; private set; }
+        public string LastObservationHash { get; private set; }
+        public string LastPromptExcerpt { get; private set; }
+        public string LastResponseText { get; private set; }
+        public int? LastInputTokens { get; private set; }
+        public int? LastOutputTokens { get; private set; }
+        public int? LastReasoningTokens { get; private set; }
+        public int? LastLatencyMs { get; private set; }
         public string FailureReason { get; private set; }
         public EndReason EndReason { get; private set; }
         public SpatialTruncationReport LastSpatialTruncation { get; private set; }
@@ -181,9 +191,19 @@ namespace LuanShi.Engine
             ActionsThisTurn = 0;
             InvalidThisTurn = 0;
             LastSummary = null;
+            LastWrittenSummary = null;
+            LastWrittenReason = null;
             CurrentPersonaId = null;
             LastCommandJson = null;
             LastResult = null;
+            LastPromptVersion = null;
+            LastObservationHash = null;
+            LastPromptExcerpt = null;
+            LastResponseText = null;
+            LastInputTokens = null;
+            LastOutputTokens = null;
+            LastReasoningTokens = null;
+            LastLatencyMs = null;
             FailureReason = null;
             EndReason = EndReason.None;
             _endTurnCalled = false;
@@ -235,6 +255,13 @@ namespace LuanShi.Engine
             if (flight.Generation != _generation) return;
             if (response == null)
                 response = LlmResponse.Failure(LlmErrorKind.Network, "transport returned no response", latency);
+            LastInputTokens = response.InputTokens;
+            LastOutputTokens = response.OutputTokens;
+            LastReasoningTokens = response.ReasoningTokens;
+            LastLatencyMs = latency;
+            LastPromptVersion = flight.PromptVersion;
+            LastObservationHash = flight.ObservationHash;
+            LastResponseText = Limit(Redact(response.Text), 2000);
             TrackUsage(response);
             // One completed provider round-trip settles its ledger reservation exactly once, before
             // any parse, action or inquiry work. Feature-off flights carry no reservation id.
@@ -480,6 +507,9 @@ namespace LuanShi.Engine
             if (deliberation && !TryDispatchDeliberationRequest(out requestAdmission)) return;
 
             RecordExperimentSettings(promptVersion, schemaHash);
+            LastPromptVersion = promptVersion;
+            LastObservationHash = Hash(observationJson);
+            LastPromptExcerpt = ReplayLoader.ExtractPromptExcerpt(user);
             SpatialTruncationReport requestSpatialTruncation = LastSpatialTruncation;
             // The exact prompt is captured before I/O, so a transport failure still leaves evidence.
             // It is recorded only once dispatch is approved: a denied request never reached a provider.
@@ -522,7 +552,7 @@ namespace LuanShi.Engine
                 StartedMs = _clock.ElapsedMilliseconds,
                 RequestIndex = index,
                 ObservationJson = observationJson,
-                ObservationHash = Hash(observationJson),
+                ObservationHash = LastObservationHash ?? Hash(observationJson),
                 Season = observation.Season,
                 Observation = observation,
                 PromptVersion = promptVersion,

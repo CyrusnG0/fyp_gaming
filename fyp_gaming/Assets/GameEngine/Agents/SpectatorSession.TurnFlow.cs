@@ -77,7 +77,11 @@ namespace LuanShi.Engine
                 endedBy = "idle";
 
             SpectatorTurnRecord record = CloseSeatTurn(endedBy);
-            if (record != null) _records.Add(record);
+            if (record != null)
+            {
+                _records.Add(record);
+                RecordTerminalTurnEntry(record, runnerState);
+            }
 
             bool failed = runnerState == RunnerState.Failed;
             if (failed)

@@ -52,6 +52,7 @@ namespace LuanShi.Engine
 
             public ValidationResult Submit(ActionCommand cmd)
             {
+                Dictionary<string, Observation> beforeBySeat = _session.CaptureSeatObservations();
                 ValidationResult result;
                 try
                 {
@@ -65,6 +66,8 @@ namespace LuanShi.Engine
                 }
                 if (result.Ok) Accepted++;
                 else Rejected++;
+                Dictionary<string, Observation> afterBySeat = _session.CaptureSeatObservations();
+                _session.RecordActionEntry(_season, _seatId, _factionName, cmd, result, beforeBySeat, afterBySeat);
                 _session.NoteAction(_season, _factionName, cmd, result.Ok);
                 return result;
             }

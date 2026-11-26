@@ -42,10 +42,14 @@ namespace LuanShi
             uiRects.Add(area);
             DrawBackdrop(area, spectatorMode ? CurrentSeatAccent() : AccentGold);
 
-            string title = spectatorMode
-                ? "Spectator view (researcher)"
-                : "LLM session chat" + (agentFakeMode ? " (FAKE)" : "");
-            GUI.Label(new Rect(area.x + 12f, area.y + 5f, area.width - 160f, 24f), title, uiPanelTitle);
+            bool pinnedSpectator = spectatorMode && !string.IsNullOrEmpty(_demoPerspectiveSeat);
+            string title = pinnedSpectator
+                ? $"Seat AI trace ({ViewedFactionNameFromObservation()})"
+                : spectatorMode
+                    ? "Spectator view (Audience)"
+                    : "LLM session chat" + (agentFakeMode ? " (FAKE)" : "");
+            GUI.Label(new Rect(area.x + 12f, area.y + 5f, area.width - 100f, 24f),
+                EllipsizeToWidth(uiPanelTitle, title, area.width - 100f), uiPanelTitle);
             if (GUI.Button(new Rect(area.xMax - 76f, area.y + 4f, 66f, 22f),
                 open ? "Hide" : "Show", uiButton)
                 && available >= ChatHeaderHeight + ChatFooterHeight + ChatMinBodyHeight)
@@ -53,10 +57,10 @@ namespace LuanShi
             if (!open) return;
 
             PrepareChatStyles();
-            float filterHeight = spectatorMode ? ChatFilterHeight : 0f;
+            float filterHeight = (spectatorMode && !pinnedSpectator) ? ChatFilterHeight : 0f;
             Rect filterRect = new Rect(area.x + ChatPadX, area.y + ChatHeaderHeight,
                 area.width - ChatPadX * 2f, filterHeight);
-            if (spectatorMode) DrawChatFilter(filterRect);
+            if (spectatorMode && !pinnedSpectator) DrawChatFilter(filterRect);
 
             Rect viewport = new Rect(area.x + ChatPadX,
                 area.y + ChatHeaderHeight + filterHeight,
@@ -130,7 +134,9 @@ namespace LuanShi
             if (!wasFollow && agentChatFollow) agentChatScroll.y = maxScroll;
 
             string footer = spectatorMode
-                ? "Not shown to the models\nFilter one seat"
+                ? (!string.IsNullOrEmpty(_demoPerspectiveSeat)
+                    ? "Seat-filtered trace only\nNot shown to the models"
+                    : "Audience view (not shown to models)\nModel statements; not proven thought")
                 : "Your faction AI trace\nBrief explanations only";
             GUI.Label(new Rect(area.x + 120f, area.yMax - ChatFooterHeight + 2f,
                 area.width - 130f, ChatFooterHeight - 2f), footer, uiSmallWrap);
@@ -253,6 +259,8 @@ namespace LuanShi
                     return agentRunner.ActivityForSeat(agentSeatId);
                 return Array.Empty<LlmActivity>();
             }
+            if (!string.IsNullOrEmpty(_demoPerspectiveSeat))
+                return agentRunner.ActivityForSeat(_demoPerspectiveSeat);
             return string.IsNullOrEmpty(agentChatFilterSeat)
                 ? agentRunner.Activity
                 : agentRunner.ActivityForSeat(agentChatFilterSeat);

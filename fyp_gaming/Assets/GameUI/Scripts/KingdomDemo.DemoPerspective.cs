@@ -1,0 +1,152 @@
+// KingdomDemo (partial) — shared perspective selector, disclosure policy labels, and plain
+// Action / Explanation / Consequence card shared by Spectator and Replay modes.
+
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using LuanShi.Engine;
+
+namespace LuanShi
+{
+    public partial class KingdomDemo : MonoBehaviour
+    {
+        private string _demoPerspectiveSeat;
+        private Vector2 _demoActionCardScroll;
+
+        string EffectiveDemoSeat(string actingSeatId)
+            => !string.IsNullOrEmpty(_demoPerspectiveSeat) ? _demoPerspectiveSeat : actingSeatId;
+
+        bool IsForeignSeatHiddenInView(string seatId)
+            => !string.IsNullOrEmpty(_demoPerspectiveSeat)
+               && !string.Equals(_demoPerspectiveSeat, seatId, StringComparison.Ordinal);
+
+        string EnabledCapabilitiesSummary()
+        {
+            if (agentConfig == null) return "Rules: unknown config";
+            var enabled = new List<string>();
+            if (agentConfig.EnableAttack) enabled.Add("attack");
+            if (agentConfig.EnableResearch) enabled.Add("research");
+            if (agentConfig.EnableDiplomacy) enabled.Add("diplomacy");
+            if (agentConfig.EnableGarrisonConversion) enabled.Add("garrison");
+            if (agentConfig.EnableManualLookup) enabled.Add("lookup");
+            if (agentConfig.EnableDeliberation) enabled.Add("deliberation");
+            return enabled.Count == 0
+                ? "Domestic & movement"
+                : "Enabled: " + string.Join(", ", enabled);
+        }
+
+        void DrawDemoPerspectiveBar(float x, ref float y, float width, string actingSeatId, Action onPerspectiveChanged)
+        {
+            float labelW = 42f;
+            GUI.Label(new Rect(x, y + 1f, labelW, 18f), "View:", uiSmall);
+            float btnAreaW = width - labelW;
+            var seats = engine != null && engine.State != null ? engine.State.Factions : null;
+            int optionCount = 1 + (seats != null ? Mathf.Min(2, seats.Count) : 0);
+            float gap = 4f;
+            float btnW = (btnAreaW - gap * Math.Max(0, optionCount - 1)) / Math.Max(1, optionCount);
+
+            bool followSelected = string.IsNullOrEmpty(_demoPerspectiveSeat);
+            if (GUI.Button(new Rect(x + labelW, y, btnW, 20f), "Acting", followSelected ? uiTabActive : uiButton))
+            {
+                if (!followSelected)
+                {
+                    _demoPerspectiveSeat = null;
+                    onPerspectiveChanged?.Invoke();
+                }
+            }
+
+            if (seats != null)
+            {
+                for (int i = 0; i < Mathf.Min(2, seats.Count); i++)
+                {
+                    FactionState fac = seats[i];
+                    if (fac == null) continue;
+                    bool selected = string.Equals(_demoPerspectiveSeat, fac.SeatId, StringComparison.Ordinal);
+                    float bx = x + labelW + (i + 1) * (btnW + gap);
+                    if (GUI.Button(new Rect(bx, y, btnW, 20f), EllipsizeToWidth(uiSmall, fac.Name, btnW - 6f),
+                        selected ? uiTabActive : uiButton))
+                    {
+                        if (!selected)
+                        {
+                            _demoPerspectiveSeat = fac.SeatId;
+                            onPerspectiveChanged?.Invoke();
+                        }
+                    }
+                }
+            }
+            y += 22f;
+
+            string viewedName = ViewedFactionNameFromObservation();
+            string line1 = DemoDisclosurePolicy.SeatObservationLabel(viewedName);
+            string line2 = string.IsNullOrEmpty(_demoPerspectiveSeat)
+                ? DemoDisclosurePolicy.AudienceOverviewPolicy
+                : DemoDisclosurePolicy.SeatOverviewPolicyPrefix;
+            float h1 = Mathf.Max(13f, uiMonoTiny.CalcHeight(new GUIContent(line1), width));
+            GUI.Label(new Rect(x, y, width, h1), line1, uiMonoTiny);
+            y += h1 + 1f;
+            float h2 = Mathf.Max(12f, uiMonoTiny.CalcHeight(new GUIContent(line2), width));
+            GUI.Label(new Rect(x, y, width, h2), line2, uiMonoTiny);
+            y += h2 + 3f;
+        }
+
+        void DrawActionExplanationCard(
+            float x, float y, float width, float height,
+            string headerText,
+            string outcomeText,
+            bool outcomeOk,
+            string explanationText,
+            string consequenceText,
+            string footerHint)
+        {
+            var cardRect = new Rect(x, y, width, height);
+            FillRect(cardRect, PanelEdge);
+            FillRect(new Rect(x + 1f, y + 1f, width - 2f, height - 2f), ParchmentPanel);
+
+            float pad = 6f;
+            float innerW = width - pad * 2f - 14f;
+            float bodyH = 0f;
+
+            string expHeader = $"{DemoDisclosurePolicy.ExplanationLabel} ({DemoDisclosurePolicy.ExplanationDisclaimer}):";
+            string safeExp = string.IsNullOrEmpty(explanationText) ? DemoDisclosurePolicy.NoExplanationRecorded : explanationText;
+            string safeConseq = string.IsNullOrEmpty(consequenceText) ? "Delta unavailable." : consequenceText;
+
+            float hHead = Mathf.Max(16f, uiSmallWrap.CalcHeight(new GUIContent(headerText ?? ""), innerW));
+            float hOut = Mathf.Max(15f, uiSmallWrap.CalcHeight(new GUIContent(outcomeText ?? ""), innerW));
+            float hExpLbl = Mathf.Max(13f, uiMonoTiny.CalcHeight(new GUIContent(expHeader), innerW));
+            float hExp = Mathf.Max(15f, uiSmallWrap.CalcHeight(new GUIContent(safeExp), innerW));
+            float hConsLbl = 13f;
+            float hCons = Mathf.Max(15f, uiSmallWrap.CalcHeight(new GUIContent(safeConseq), innerW));
+            float hFoot = string.IsNullOrEmpty(footerHint) ? 0f : Mathf.Max(13f, uiMonoTiny.CalcHeight(new GUIContent(footerHint), innerW));
+
+            bodyH = hHead + hOut + hExpLbl + hExp + hConsLbl + hCons + hFoot + 14f;
+            Rect viewRect = new Rect(x + pad, y + 4f, width - pad * 2f, height - 8f);
+            float scrollW = width - pad * 2f - (bodyH > viewRect.height ? 16f : 0f);
+            _demoActionCardScroll = GUI.BeginScrollView(viewRect, _demoActionCardScroll,
+                new Rect(0f, 0f, scrollW, Mathf.Max(viewRect.height, bodyH)));
+
+            float cy = 0f;
+            var boldSmall = new GUIStyle(uiSmallWrap) { fontStyle = FontStyle.Bold };
+            boldSmall.normal.textColor = Ink;
+            GUI.Label(new Rect(0f, cy, scrollW, hHead), headerText ?? "", boldSmall);
+            cy += hHead + 1f;
+
+            GUI.Label(new Rect(0f, cy, scrollW, hOut), outcomeText ?? "", outcomeOk ? uiSmallWrap : uiReasonWrap);
+            cy += hOut + 2f;
+
+            GUI.Label(new Rect(0f, cy, scrollW, hConsLbl), "Consequence:", uiMonoTiny);
+            cy += hConsLbl;
+            GUI.Label(new Rect(0f, cy, scrollW, hCons), safeConseq, uiSmallWrap);
+            cy += hCons + 2f;
+
+            GUI.Label(new Rect(0f, cy, scrollW, hExpLbl), expHeader, uiMonoTiny);
+            cy += hExpLbl;
+            GUI.Label(new Rect(0f, cy, scrollW, hExp), safeExp, uiSmallWrap);
+            cy += hExp + 2f;
+
+            if (!string.IsNullOrEmpty(footerHint))
+                GUI.Label(new Rect(0f, cy, scrollW, hFoot), footerHint, uiMonoTiny);
+
+            GUI.EndScrollView();
+        }
+    }
+}
