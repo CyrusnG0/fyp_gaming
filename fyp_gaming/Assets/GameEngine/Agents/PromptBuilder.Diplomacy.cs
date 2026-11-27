@@ -19,8 +19,18 @@ namespace LuanShi.Engine
     /// </summary>
     public static partial class PromptBuilder
     {
-        /// <summary>Distinct identity for the opt-in diplomacy orders.</summary>
-        public const string DiplomacyPromptVersion = "demo-slice-9-diplomacy-1";
+        /// <summary>
+        /// Distinct identity for the opt-in diplomacy orders. Revision 2 states that the optional offer
+        /// note is a top-level "text" field (the parser refuses args.text); the exact wording is also
+        /// covered by the recorded schema_hash.
+        /// </summary>
+        public const string DiplomacyPromptVersion = "demo-slice-9-diplomacy-2";
+
+        /// <summary>
+        /// The first diplomacy revision, whose offer-note wording was ambiguous. Recordings made with it
+        /// still replay as diplomacy runs; nothing new is written with this label.
+        /// </summary>
+        public const string LegacyDiplomacyPromptVersion = "demo-slice-9-diplomacy-1";
 
         /// <summary>Delimiters around the bounded, neutralised player-written messages and notes.</summary>
         public const string DiplomacyMessagesBeginMarker = "<<<BEGIN_UNTRUSTED_DIPLOMACY>>>";
@@ -68,8 +78,13 @@ namespace LuanShi.Engine
                    "- propose_treaty offers a treaty to another faction. It is exactly " +
                    "{\"type\":\"propose_treaty\",\"target_id\":\"<other seat id>\",\"args\":" +
                    "{\"treaty_type\":\"nap|alliance|truce\"}} and may add \"duration\" " +
-                   "inside args as a whole number of seasons, for example \"" + term + "\", plus an " +
-                   "optional \"text\" note. The term defaults to " + term +
+                   "inside args as a whole number of seasons, for example \"" + term + "\". " +
+                   "An optional offer note is a top-level \"text\" field beside target_id, never inside " +
+                   "args, a single line of at most " + maxText + " characters: " +
+                   "{\"type\":\"propose_treaty\",\"target_id\":\"<other seat id>\",\"args\":" +
+                   "{\"treaty_type\":\"nap|alliance|truce\",\"duration\":\"" + term + "\"}," +
+                   "\"text\":\"<your note>\"}. " +
+                   "The term defaults to " + term +
                    " seasons and is clamped to " + min + ".." + max + ". Only the two parties see the " +
                    "offer and its note; it is not public.\n" +
                    "- respond_treaty answers an offer addressed to you. It is exactly " +
@@ -102,7 +117,8 @@ namespace LuanShi.Engine
         {
             if (string.IsNullOrEmpty(version)) return false;
             version = StripActionReferenceSuffix(version);
-            if (string.Equals(version, DiplomacyPromptVersion, StringComparison.Ordinal)) return true;
+            if (string.Equals(version, DiplomacyPromptVersion, StringComparison.Ordinal)
+                || string.Equals(version, LegacyDiplomacyPromptVersion, StringComparison.Ordinal)) return true;
             const string suffix = "+diplomacy";
             return version.Length > suffix.Length
                 && version.EndsWith(suffix, StringComparison.Ordinal);
