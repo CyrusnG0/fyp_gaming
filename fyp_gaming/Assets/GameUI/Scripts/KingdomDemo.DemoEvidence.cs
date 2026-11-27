@@ -252,11 +252,16 @@ namespace LuanShi
             int totalReq = _replaySession.TotalRequests;
             string seedStr = sum != null && sum.Seed != 0 ? sum.Seed.ToString(CultureInfo.InvariantCulture) : "unavailable";
             string profKey = sum != null && !string.IsNullOrEmpty(sum.BalanceProfileKey) ? sum.BalanceProfileKey : "unknown";
-            string lookupStr = sum != null ? (sum.ManualLookupEnabled ? "on (historical)" : "off") : "unavailable";
+            string lookupStr = sum == null || !sum.ManualLookupEnabledRecorded.HasValue
+                ? "unavailable"
+                : (sum.ManualLookupEnabledRecorded.Value ? "on (historical)" : "off");
+            string snapStatus = _replayBundle?.Bootstrap?.SnapshotIntegrityStatus
+                ?? "snapshot integrity not verified (no bootstrap snapshot)";
 
             var sb = new System.Text.StringBuilder();
             sb.AppendLine($"Run ID: {sum?.RunId ?? "unavailable"}");
             sb.AppendLine($"Seed: {seedStr} | Profile: {profKey} | Lookup: {lookupStr}");
+            sb.AppendLine($"Snapshot integrity: {snapStatus}");
             sb.AppendLine($"Provenance: {ReplayProvenanceLabels.PanelLine(_replayProvenance)}");
             sb.AppendLine($"Rules: {_replaySession.ConciseRuleDifferencesLabel()}");
             sb.AppendLine($"Progress: {obsMatched}/{reqIdx} obs hashes matched (total {totalReq})");

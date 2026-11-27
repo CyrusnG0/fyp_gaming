@@ -32,6 +32,8 @@ namespace LuanShi.Engine
         public int EndTurns;
         /// <summary>Parsed game actions whose record carries no result, so acceptance is not established.</summary>
         public int UnrecordedOutcomes;
+        /// <summary>Recorded private strategic notes saved by this seat in this season.</summary>
+        public int Notes;
         /// <summary>Recorded turn-ending reasons for this seat in this season, if present in the summary.</summary>
         public string TurnEndReasonsSummary;
 
@@ -43,8 +45,20 @@ namespace LuanShi.Engine
     public sealed class ReplaySeasonSummaryItem
     {
         public int Season;
-        public ReplaySideSeasonSummary Wei;
-        public ReplaySideSeasonSummary Shu;
+        public IReadOnlyList<ReplaySideSeasonSummary> Sides = Array.Empty<ReplaySideSeasonSummary>();
+        public ReplaySideSeasonSummary Wei => FindSide("seat-0", "Wei");
+        public ReplaySideSeasonSummary Shu => FindSide("seat-1", "Shu");
+
+        private ReplaySideSeasonSummary FindSide(string seatId, string fallbackFaction)
+        {
+            if (Sides != null)
+            {
+                for (int i = 0; i < Sides.Count; i++)
+                    if (Sides[i] != null && string.Equals(Sides[i].SeatId, seatId, StringComparison.Ordinal))
+                        return Sides[i];
+            }
+            return new ReplaySideSeasonSummary { SeatId = seatId, Faction = fallbackFaction };
+        }
     }
 
     public static class ReplaySeasonSummaryBuilder
@@ -60,16 +74,76 @@ namespace LuanShi.Engine
             int totalSeasons = bundle.Summary != null ? bundle.Summary.SeasonsPlayed : 0;
             if (totalSeasons <= 0) totalSeasons = MaxRecordedSeason(bundle);
 
+            List<(string seatId, string faction)> seats = DiscoverSeats(bundle);
             for (int s = 1; s <= totalSeasons; s++)
             {
-                result.Add(new ReplaySeasonSummaryItem
-                {
-                    Season = s,
-                    Wei = BuildSide(bundle, s, "seat-0", "Wei"),
-                    Shu = BuildSide(bundle, s, "seat-1", "Shu")
-                });
+                var sides = new List<ReplaySideSeasonSummary>(seats.Count);
+                for (int i = 0; i < seats.Count; i++)
+                    sides.Add(BuildSide(bundle, s, seats[i].seatId, seats[i].faction));
+                result.Add(new ReplaySeasonSummaryItem { Season = s, Sides = sides });
             }
             return result;
+        }
+
+        private static List<(string seatId, string faction)> DiscoverSeats(ReplayBundle bundle)
+        {
+            var order = new List<string>();
+            var names = new Dictionary<string, string>(StringComparer.Ordinal);
+            void Add(string seatId, string faction)
+            {
+                if (string.IsNullOrEmpty(seatId)) return;
+                if (!names.ContainsKey(seatId)) { order.Add(seatId); names[seatId] = null; }
+                if (string.IsNullOrEmpty(names[seatId]) && !string.IsNullOrEmpty(faction))
+                    names[seatId] = faction;
+            }
+
+            if (bundle.Bootstrap?.RawWorld != null)
+                ExtractFactionsFromObject(bundle.Bootstrap.RawWorld, Add);
+            if (bundle.Summary?.Scoreboards != null)
+                foreach (var sb in bundle.Summary.Scoreboards)
+                    if (sb?.Scores != null)
+                        foreach (var sc in sb.Scores) Add(sc?.SeatId, sc?.Faction);
+            if (bundle.Summary?.Turns != null)
+                foreach (var t in bundle.Summary.Turns) Add(t?.SeatId, t?.Faction);
+            if (bundle.Requests != null)
+                foreach (var r in bundle.Requests)
+                {
+                    if (r == null) continue;
+                    Add(r.SeatId, ExtractFactionNameFromObs(r.ObservationJson, r.SeatId));
+                }
+
+            var list = new List<(string seatId, string faction)>(order.Count);
+            foreach (string seatId in order)
+                list.Add((seatId, !string.IsNullOrEmpty(names[seatId]) ? names[seatId] : seatId));
+            return list;
+        }
+
+        private static void ExtractFactionsFromObject(JsonObject obj, Action<string, string> add)
+        {
+            if (obj == null || !obj.TryGet("factions", out JsonNode fNode) || !(fNode is JsonArray arr)) return;
+            foreach (JsonNode item in arr.Items)
+            {
+                if (!(item is JsonObject fo)) continue;
+                string seatId = fo.TryGet("seat_id", out JsonNode sid) && sid is JsonString s ? s.Value : null;
+                string name = fo.TryGet("name", out JsonNode nm) && nm is JsonString ns ? ns.Value : null;
+                add(seatId, name);
+            }
+        }
+
+        private static string ExtractFactionNameFromObs(string obsJson, string seatId)
+        {
+            if (string.IsNullOrEmpty(obsJson) || string.IsNullOrEmpty(seatId)) return null;
+            if (!StrictJson.TryParseLenientNumbers(obsJson, out JsonNode root, out _) || !(root is JsonObject obj))
+                return null;
+            if (!obj.TryGet("factions", out JsonNode fNode) || !(fNode is JsonArray arr)) return null;
+            foreach (JsonNode item in arr.Items)
+            {
+                if (!(item is JsonObject fo)) continue;
+                if (fo.TryGet("seat_id", out JsonNode sid) && sid is JsonString s && string.Equals(s.Value, seatId, StringComparison.Ordinal)
+                    && fo.TryGet("name", out JsonNode nm) && nm is JsonString ns && !string.IsNullOrEmpty(ns.Value))
+                    return ns.Value;
+            }
+            return null;
         }
 
         private static int MaxRecordedSeason(ReplayBundle bundle)
@@ -161,13 +235,22 @@ namespace LuanShi.Engine
                                 side.UnrecordedOutcomes++;
                             }
                         }
-                        else if (!req.ResultRecorded && !req.InquiryResultChars.HasValue
-                                 && string.IsNullOrEmpty(req.ResultError))
+                        else if (!string.IsNullOrEmpty(req.ResultError))
+                        {
+                            side.InvalidRequests++;
+                        }
+                        else if (!req.ResultRecorded && !req.InquiryResultChars.HasValue)
                         {
                             lookupsKnown = false;
                             side.UnrecordedOutcomes++;
                         }
                         else if (!req.ResultOk && req.ResultRecorded) side.InvalidRequests++;
+                        continue;
+                    }
+
+                    if (ReplaySession.IsDeliberationNoteRecord(req))
+                    {
+                        side.Notes++;
                         continue;
                     }
 
@@ -221,6 +304,7 @@ namespace LuanShi.Engine
             parts.Sort(StringComparer.Ordinal);
             string detail = parts.Count > 0 ? " (" + string.Join(", ", parts) + ")" : "";
             string summary = $"accepted {side.AcceptedActions}{detail} | rejected {side.RejectedActions} | invalid {side.InvalidRequests} | end_turn {side.EndTurns}";
+            if (side.Notes > 0) summary += $" | notes {side.Notes}";
             if (side.ProviderFailures > 0) summary += $" | provider_error {side.ProviderFailures}";
             if (side.UnrecordedOutcomes > 0) summary += $" | outcome unrecorded {side.UnrecordedOutcomes}";
             side.ActionCountsSummary = summary;

@@ -23,6 +23,7 @@ internal static partial class Harness
         TestMidRunOutcomeMismatchStatus();
         TestBootstrapHashesAndStoppedEarly();
         TestLiveSpectatorInquiryNoteAndInvalidCards();
+        RunDemoPresentationReviewChecks();
     }
 
     private static void TestPersonaNonInferenceAndMissingExplanation()
@@ -547,9 +548,12 @@ internal static partial class Harness
 
         string northUnv = DemoEvidenceFormatter.FormatUnverifiedEntitiesDetail(fakeChecks, "seat-north");
         string southUnv = DemoEvidenceFormatter.FormatUnverifiedEntitiesDetail(fakeChecks, "seat-south");
-        Check(northUnv.Contains("city-pass") && !northUnv.Contains("tower-east") && northUnv.Contains("hidden in locked seat view")
-              && southUnv.Contains("city-pass") && southUnv.Contains("tower-east"),
-            "[DEMO-PRES] unverified entity list derives dynamically from recording and respects foreign seat lock");
+        string actingUnv = DemoEvidenceFormatter.FormatUnverifiedEntitiesDetail(fakeChecks, null);
+        Check(!northUnv.Contains("city-pass") && !northUnv.Contains("tower-east")
+              && northUnv.Contains("1 opponent entity hidden") && northUnv.Contains("1 unseen neutral entity hidden")
+              && !southUnv.Contains("city-pass") && southUnv.Contains("1 unseen neutral entity hidden")
+              && actingUnv.Contains("city-pass") && actingUnv.Contains("tower-east"),
+            "[DEMO-PRES] unverified entity list hides unseen neutral & opponent names in locked seat view while Acting shows all");
 
         var missingScore = new ReplaySeatScore { SeatId = "seat-south", MissingFields = new[] { "food" } };
         Check(DemoEvidenceFormatter.FormatDiffField(120, 0, missingScore, "food").Contains("unavailable")

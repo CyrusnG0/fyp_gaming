@@ -70,6 +70,7 @@ namespace LuanShi.Engine
         public int Seed;
         public string BalanceProfileKey;
         public bool ManualLookupEnabled;
+        public bool? ManualLookupEnabledRecorded;
         public int SeasonsPlanned;
         public int SeasonsPlayed;
         public string StopReason;
@@ -389,6 +390,7 @@ namespace LuanShi.Engine
             sb.AppendLine("=== LUANSHI OFFLINE REPLAY COMPARISON REPORT ===");
             string sSeed = Seed != 0 ? Seed.ToString() : "unknown";
             sb.AppendLine($"Run ID: {RunId} | Seed: {sSeed} | Profile: {BalanceProfileKey}");
+            sb.AppendLine($"Snapshot Integrity: {SnapshotIntegrityStatus ?? "unavailable"}");
             if (!string.IsNullOrEmpty(SetupSource) || !string.IsNullOrEmpty(MapSource))
                 sb.AppendLine($"Setup Source: {SetupSource ?? "unknown"} | Map Source: {MapSource ?? "unknown"}");
             if (IsIncompleteRun)
@@ -401,17 +403,28 @@ namespace LuanShi.Engine
             sb.AppendLine($"Action Outcome Mismatches: {ActionOutcomeMismatches}");
             sb.AppendLine();
             sb.AppendLine($"--- SCOREBOARD COMPARISON (Season {SeasonsVerified} Final) ---");
-            string weiF = FormatReportScoreField(WeiFinalFood, WeiExpectedFood, WeiExpectedScore, "food");
-            string weiG = FormatReportScoreField(WeiFinalGold, WeiExpectedGold, WeiExpectedScore, "gold");
-            string weiP = FormatReportScoreField(WeiFinalPop, WeiExpectedPop, WeiExpectedScore, "population");
-            string weiGar = FormatReportScoreField(WeiFinalGarrison, WeiExpectedGarrison, WeiExpectedScore, "garrison");
-            sb.AppendLine($"Wei:  Food {weiF} | Gold {weiG} | Pop {weiP} | Garrison {weiGar}");
-
-            string shuF = FormatReportScoreField(ShuFinalFood, ShuExpectedFood, ShuExpectedScore, "food");
-            string shuG = FormatReportScoreField(ShuFinalGold, ShuExpectedGold, ShuExpectedScore, "gold");
-            string shuP = FormatReportScoreField(ShuFinalPop, ShuExpectedPop, ShuExpectedScore, "population");
-            string shuGar = FormatReportScoreField(ShuFinalGarrison, ShuExpectedGarrison, ShuExpectedScore, "garrison");
-            sb.AppendLine($"Shu:  Food {shuF} | Gold {shuG} | Pop {shuP} | Garrison {shuGar}");
+            if (SeatScores != null && SeatScores.Count > 0)
+            {
+                foreach (ReplaySeatComparisonScore ss in SeatScores)
+                {
+                    if (ss == null) continue;
+                    string label = !string.IsNullOrEmpty(ss.Faction) ? ss.Faction : (ss.SeatId ?? "unknown");
+                    if (ss.ActualScore == null)
+                    {
+                        sb.AppendLine($"{label}: unavailable");
+                        continue;
+                    }
+                    string f = FormatReportScoreField(ss.ActualScore.Food, ss.ExpectedScore?.Food ?? 0, ss.ExpectedScore, "food");
+                    string g = FormatReportScoreField(ss.ActualScore.Gold, ss.ExpectedScore?.Gold ?? 0, ss.ExpectedScore, "gold");
+                    string p = FormatReportScoreField(ss.ActualScore.Population, ss.ExpectedScore?.Population ?? 0, ss.ExpectedScore, "population");
+                    string gar = FormatReportScoreField(ss.ActualScore.Garrison, ss.ExpectedScore?.Garrison ?? 0, ss.ExpectedScore, "garrison");
+                    sb.AppendLine($"{label}:  Food {f} | Gold {g} | Pop {p} | Garrison {gar}");
+                }
+            }
+            else
+            {
+                sb.AppendLine("Seat comparison: unavailable");
+            }
             sb.AppendLine($"Final Scoreboard Match: {(FinalScoreboardExactMatch ? "MATCH (all deltas 0)" : "MISMATCH (raw deltas present)")}");
             sb.AppendLine($"All Seasons Scoreboard Match: {(AllSeasonsScoreboardExactMatch ? "MATCH" : "MISMATCH")}");
             if (RawScoreboardMismatches != null && RawScoreboardMismatches.Count > 0)
@@ -457,7 +470,7 @@ namespace LuanShi.Engine
             if (!string.IsNullOrEmpty(AssaultTroopRatioRuleNote))
                 sb.AppendLine("  * Assault Troop Ratio Rule: " + AssaultTroopRatioRuleNote);
             sb.AppendLine();
-            sb.AppendLine($"OVERALL RAW VERIFICATION: {(RawExactMatch ? "PASS" : "FAIL (RAW MISMATCHES REPORTED HONESTLY)")}");
+            sb.AppendLine($"OVERALL RAW VERIFICATION: {(RawExactMatch ? DemoEvidenceFormatter.FormatVerificationHeadline(this, IsIncompleteRun) : "FAIL (RAW MISMATCHES REPORTED HONESTLY)")}");
             sb.AppendLine("================================================");
             return sb.ToString();
         }

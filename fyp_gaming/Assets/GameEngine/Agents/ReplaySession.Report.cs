@@ -47,18 +47,11 @@ namespace LuanShi.Engine
 
             if (_isCompleted)
             {
-                string verLabel = _finalReport != null && _finalReport.FullyVerifiedPass
-                    ? "PASS (RAW EXACT)"
-                    : (_finalReport != null && _finalReport.IsIncompleteRun && _finalReport.RawExactMatch
-                        ? (_finalReport.SnapshotIntegrityVerified
-                            ? "RECORDED SEGMENT MATCHED (STOPPED EARLY / INCOMPLETE)"
-                            : "RECORDED SEGMENT MATCHED (STOPPED EARLY; SNAPSHOT INTEGRITY NOT VERIFIED)")
-                        : (_finalReport != null && _finalReport.RawExactMatch && !_finalReport.SnapshotIntegrityVerified
-                            ? "RECORDED SEGMENT MATCHED (SNAPSHOT INTEGRITY NOT VERIFIED)"
-                            : "DISCREPANCIES REPORTED"));
+                string verLabel = _finalReport != null
+                    ? DemoEvidenceFormatter.FormatVerificationHeadline(_finalReport, StoppedEarlyInRecording || _finalReport.IsIncompleteRun)
+                    : "UNAVAILABLE";
                 sb.AppendLine("VERIFICATION: " + verLabel);
-                if (_finalReport != null && !string.IsNullOrEmpty(_finalReport.SnapshotIntegrityStatus))
-                    sb.AppendLine("Snapshot integrity: " + _finalReport.SnapshotIntegrityStatus);
+                sb.AppendLine("Snapshot integrity: " + (_finalReport?.SnapshotIntegrityStatus ?? "unavailable"));
                 int dirObs = _finalReport != null ? _finalReport.DirectObservationMatched : 0;
                 int dirCount = _finalReport != null ? _finalReport.DirectObservationCount : 0;
                 int cmdInf = _finalReport != null ? _finalReport.CommandInferredMatched : 0;
@@ -176,13 +169,13 @@ namespace LuanShi.Engine
                             ActualScore = actScore,
                             ExpectedScore = expScore
                         });
-                        if (actScore.SeatId == "seat-0" || (seatScores.Count == 1 && weiActScoreObj == null))
+                        if (string.Equals(actScore.SeatId, "seat-0", StringComparison.Ordinal))
                         {
                             weiFinalFood = actScore.Food; weiFinalGold = actScore.Gold; weiFinalPop = actScore.Population; weiFinalGar = actScore.Garrison;
                             weiExpFood = expScore.Food; weiExpGold = expScore.Gold; weiExpPop = expScore.Population; weiExpGar = expScore.Garrison;
                             weiExpScoreObj = expScore; weiActScoreObj = actScore;
                         }
-                        else if (actScore.SeatId == "seat-1" || (seatScores.Count == 2 && shuActScoreObj == null))
+                        else if (string.Equals(actScore.SeatId, "seat-1", StringComparison.Ordinal))
                         {
                             shuFinalFood = actScore.Food; shuFinalGold = actScore.Gold; shuFinalPop = actScore.Population; shuFinalGar = actScore.Garrison;
                             shuExpFood = expScore.Food; shuExpGold = expScore.Gold; shuExpPop = expScore.Population; shuExpGar = expScore.Garrison;
@@ -215,7 +208,7 @@ namespace LuanShi.Engine
                         EntityId = ent.id, EntityKind = ent.kind, OwnerSeatId = ent.owner,
                         ExpectedX = null, ExpectedZ = null, ActualX = ent.actX, ActualZ = ent.actZ,
                         Matched = false, VerifiedByLogs = false, VerificationKind = ReplayPositionVerificationKind.UnverifiedSceneSetup,
-                        VerificationBasis = "unverified scene setup (never in logged observations)", Note = "Neutral entity outside fog-of-war range of both seats"
+                        VerificationBasis = "unverified scene setup (never in logged observations)", Note = "Entity outside logged seat observations"
                     };
                 }
                 else if (inferredMoves.TryGetValue(ent.id, out var move) && move.reqOrder >= obs.reqOrder)
@@ -280,7 +273,7 @@ namespace LuanShi.Engine
                 if (_isIncompleteRun)
                     deps.Add($"Incomplete/paused run: stopped at Season {_currentSeason} ({_currentSeatId ?? "unknown"}), reason='{_stopReason ?? "unknown"}'. Final incomplete season was not rolled over.");
             }
-            else
+            else if (isLegacyFiveSeasonDemo)
             {
                 deps.Add($"Snapshot integrity: {snapshotStatus}.");
                 deps.Add("RNG Seed 12345: EndSeason population growth sequence (rng.NextDouble() called per owned non-starving city).");
@@ -289,6 +282,11 @@ namespace LuanShi.Engine
                 deps.Add("MapData / Scene Setup: 26x17 staggered hex grid matching TBTK layout.");
                 deps.Add("Neutral city-south (12,2) and watch-tower-1 (6,2): never in fog-of-war sight in JSONL; positions come from scene setup.");
                 deps.Add("Rejection category and validator reason comparison (parse_failure vs engine_validation_failure + ResultError) is implemented; run-20261109082434809-51b7ebd5 itself contains 0 rejected actions (42 accepted + 2 voluntary end_turns).");
+            }
+            else
+            {
+                deps.Add($"Snapshot integrity: {snapshotStatus}.");
+                deps.Add("Legacy/unbootstrapped bundle: initial world snapshot and exact setup provenance unavailable.");
             }
 
             _finalReport = new ReplayComparisonReport

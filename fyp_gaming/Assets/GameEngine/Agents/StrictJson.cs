@@ -61,6 +61,7 @@ namespace LuanShi.Engine
     {
         public static readonly JsonNull Instance = new JsonNull();
         private JsonNull() { }
+        public override string ToString() => "null";
     }
 
     /// <summary>

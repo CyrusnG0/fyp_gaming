@@ -20,6 +20,8 @@ namespace LuanShi.Engine
         private int _totalSeasons, _totalRequests;
         private int _expectedAcceptedActions, _expectedRejectedActions, _expectedVoluntaryEndTurns;
         private int _currentRequestIndex, _currentSeason, _currentTurnToken;
+        private int _lastCheckedObservationRequestIndex = -1;
+        private bool _pausedOnObservationMismatch;
         private string _currentSeatId;
         private bool _turnOpen, _isCompleted;
         private bool _allowAttack, _allowResearch, _allowDiplomacy, _allowGarrisonConversion;
@@ -125,6 +127,7 @@ namespace LuanShi.Engine
         public void Reset()
         {
             _state = ReplayState.NotStarted; _stepTimer = 0f; _currentRequestIndex = 0;
+            _lastCheckedObservationRequestIndex = -1; _pausedOnObservationMismatch = false;
             _lastAppliedRequestIndex = -1;
             _currentTurnToken = 0; _currentSeatId = null; _turnOpen = false; _isCompleted = false;
             _hasDivergence = false; _divergenceSummary = null; _isIncompleteRun = false; _stopReason = null;
@@ -275,44 +278,58 @@ namespace LuanShi.Engine
             if (diplomacy) obs = PromptBuilder.ProjectDiplomacyObservation(obs);
 
             bool observationDiverged = false;
-            bool isRich = PromptBuilder.IsRichPromptVersion(req.PromptVersion);
-            if (isRich && !string.IsNullOrEmpty(req.ObservationHash) && !req.RecordedObservationEventsIncluded.HasValue)
+            if (_lastCheckedObservationRequestIndex == _currentRequestIndex)
             {
-                _observationHashMismatches++;
-                string msg = $"Req {req.TotalRequests} (S{req.Season} T{req.TurnToken} R{req.RequestIndex} {req.SeatId}): missing recorded observation event truncation decision (context_report) for rich prompt '{req.PromptVersion}'.";
-                if (_observationHashDiscrepancies.Count < 20) _observationHashDiscrepancies.Add(msg);
-                RecordDivergence(msg);
-                observationDiverged = true;
+                if (_pausedOnObservationMismatch && PauseOnDivergence)
+                {
+                    _state = ReplayState.Paused;
+                    return false;
+                }
             }
             else
             {
-                int eventCap = req.RecordedObservationEventsIncluded ?? PromptBuilder.MaxPromptObservationEvents;
-                string obsJson = PromptBuilder.BoundedObservationJson(obs, eventCap);
-                string obsHash = Hash(obsJson);
-                if (string.Equals(obsHash, req.ObservationHash, StringComparison.Ordinal)) _observationHashesMatched++;
-                else
+                _lastCheckedObservationRequestIndex = _currentRequestIndex;
+                _pausedOnObservationMismatch = false;
+                bool isRich = PromptBuilder.IsRichPromptVersion(req.PromptVersion);
+                if (isRich && !string.IsNullOrEmpty(req.ObservationHash) && !req.RecordedObservationEventsIncluded.HasValue)
                 {
                     _observationHashMismatches++;
-                    string msg;
-                    if (_observationHashDiscrepancies.Count < 20)
-                    {
-                        string expShort = string.IsNullOrEmpty(req.ObservationHash) ? "none" : (req.ObservationHash.Length >= 8 ? req.ObservationHash.Substring(0, 8) : req.ObservationHash);
-                        msg = $"Req {req.TotalRequests} (S{req.Season} T{req.TurnToken} R{req.RequestIndex} {req.SeatId}): hash mismatch actual={obsHash.Substring(0, 8)}... exp={expShort}...";
-                        _observationHashDiscrepancies.Add(msg);
-                    }
+                    string msg = $"Req {req.TotalRequests} (S{req.Season} T{req.TurnToken} R{req.RequestIndex} {req.SeatId}): missing recorded observation event truncation decision (context_report) for rich prompt '{req.PromptVersion}'.";
+                    if (_observationHashDiscrepancies.Count < 20) _observationHashDiscrepancies.Add(msg);
+                    RecordDivergence(msg);
+                    observationDiverged = true;
+                }
+                else
+                {
+                    int eventCap = req.RecordedObservationEventsIncluded ?? PromptBuilder.MaxPromptObservationEvents;
+                    string obsJson = PromptBuilder.BoundedObservationJson(obs, eventCap);
+                    string obsHash = Hash(obsJson);
+                    if (string.Equals(obsHash, req.ObservationHash, StringComparison.Ordinal)) _observationHashesMatched++;
                     else
                     {
-                        msg = $"Req {req.TotalRequests} (S{req.Season} T{req.TurnToken} R{req.RequestIndex} {req.SeatId}): observation hash mismatch";
-                    }
-                    if (!string.IsNullOrEmpty(req.ObservationHash))
-                    {
-                        RecordDivergence(msg);
-                        observationDiverged = true;
+                        _observationHashMismatches++;
+                        string msg;
+                        if (_observationHashDiscrepancies.Count < 20)
+                        {
+                            string expShort = string.IsNullOrEmpty(req.ObservationHash) ? "none" : (req.ObservationHash.Length >= 8 ? req.ObservationHash.Substring(0, 8) : req.ObservationHash);
+                            msg = $"Req {req.TotalRequests} (S{req.Season} T{req.TurnToken} R{req.RequestIndex} {req.SeatId}): hash mismatch actual={obsHash.Substring(0, 8)}... exp={expShort}...";
+                            _observationHashDiscrepancies.Add(msg);
+                        }
+                        else
+                        {
+                            msg = $"Req {req.TotalRequests} (S{req.Season} T{req.TurnToken} R{req.RequestIndex} {req.SeatId}): observation hash mismatch";
+                        }
+                        if (!string.IsNullOrEmpty(req.ObservationHash))
+                        {
+                            RecordDivergence(msg);
+                            observationDiverged = true;
+                        }
                     }
                 }
+                _pausedOnObservationMismatch = observationDiverged;
             }
 
-            if (observationDiverged && PauseOnDivergence)
+            if ((observationDiverged || _pausedOnObservationMismatch) && PauseOnDivergence)
             {
                 _state = ReplayState.Paused;
                 return false;
@@ -606,7 +623,7 @@ namespace LuanShi.Engine
 
         private void RecordScoreboard(int season) => _replayedScores.Add(new ReplaySeasonScoreboard { Season = season, Scores = CurrentScores() });
 
-        private static bool IsDeliberationNoteRecord(ReplayRequestRecord req)
+        internal static bool IsDeliberationNoteRecord(ReplayRequestRecord req)
         {
             if (req == null || !string.IsNullOrEmpty(req.InquiryTool) || !req.ParseOk || req.ResultRecorded)
                 return false;

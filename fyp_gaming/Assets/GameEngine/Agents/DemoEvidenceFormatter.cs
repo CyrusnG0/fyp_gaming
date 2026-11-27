@@ -128,7 +128,7 @@ namespace LuanShi.Engine
                         input.ContextReportJson, input.SpatialTruncationJson, null, null);
 
                 respBlock =
-                    $"Command JSON: {OrUnavailable(input.CommandJson)}\n" +
+                    $"Command JSON: {CleanCommandText(input.CommandJson)}\n" +
                     $"Engine outcome: {OrUnavailable(input.OutcomeLabel)}\n" +
                     $"Raw reply: {OrUnavailable(input.ResponseText)}";
 
@@ -213,7 +213,7 @@ namespace LuanShi.Engine
             sb.AppendLine();
             sb.AppendLine("[6. ENGINE RESULT & ATTRIBUTION]");
             sb.AppendLine($"Controller: {input.ControllerType ?? "unspecified (verified LLM-only)"} | Outcome: {OrUnavailable(input.OutcomeLabel)}");
-            sb.AppendLine($"Command JSON: {OrUnavailable(input.CommandJson)}");
+            sb.AppendLine($"Command JSON: {CleanCommandText(input.CommandJson)}");
             if (!string.IsNullOrEmpty(input.ResultError))
                 sb.AppendLine($"Error: {input.ResultError}");
             sb.AppendLine();
@@ -352,26 +352,37 @@ namespace LuanShi.Engine
             if (rpt.PositionChecks == null || rpt.PositionChecks.Count == 0) return "details unavailable";
 
             var visible = new List<string>();
-            int hiddenCount = 0;
+            int hiddenOpponentCount = 0;
+            int hiddenNeutralCount = 0;
             for (int i = 0; i < rpt.PositionChecks.Count; i++)
             {
                 ReplayPositionCheck pc = rpt.PositionChecks[i];
                 if (pc == null || pc.VerificationKind != ReplayPositionVerificationKind.UnverifiedSceneSetup) continue;
                 bool masked = !string.IsNullOrEmpty(pinnedSeatId)
-                    && !string.IsNullOrEmpty(pc.OwnerSeatId)
                     && !string.Equals(pinnedSeatId, pc.OwnerSeatId, StringComparison.Ordinal);
                 if (masked)
                 {
-                    hiddenCount++;
+                    if (string.IsNullOrEmpty(pc.OwnerSeatId)) hiddenNeutralCount++;
+                    else hiddenOpponentCount++;
                     continue;
                 }
                 visible.Add(pc.EntityId);
             }
-            if (hiddenCount > 0)
-                visible.Add(hiddenCount == 1
+            string visiblePart = visible.Count > 0 ? string.Join(", ", visible) + " (outside sight)" : null;
+            var hiddenParts = new List<string>(2);
+            if (hiddenOpponentCount > 0)
+                hiddenParts.Add(hiddenOpponentCount == 1
                     ? "1 opponent entity hidden in locked seat view"
-                    : $"{hiddenCount} opponent entities hidden in locked seat view");
-            return visible.Count > 0 ? string.Join(", ", visible) + " (outside sight)" : "details unavailable";
+                    : $"{hiddenOpponentCount} opponent entities hidden in locked seat view");
+            if (hiddenNeutralCount > 0)
+                hiddenParts.Add(hiddenNeutralCount == 1
+                    ? "1 unseen neutral entity hidden in locked seat view"
+                    : $"{hiddenNeutralCount} unseen neutral entities hidden in locked seat view");
+            if (visiblePart != null && hiddenParts.Count > 0)
+                return visiblePart + "; " + string.Join("; ", hiddenParts);
+            if (visiblePart != null) return visiblePart;
+            if (hiddenParts.Count > 0) return string.Join("; ", hiddenParts);
+            return "details unavailable";
         }
 
         public static string FormatVerificationHeadline(ReplayComparisonReport rpt, bool stoppedEarly)
@@ -388,6 +399,16 @@ namespace LuanShi.Engine
             if (!rpt.SnapshotIntegrityVerified)
                 return "RECORDED SEGMENT MATCHED — SNAPSHOT INTEGRITY NOT VERIFIED";
             return "PASS (RAW EXACT & SNAPSHOT VERIFIED)";
+        }
+
+        private static string CleanCommandText(string s)
+        {
+            if (string.IsNullOrWhiteSpace(s)) return "unavailable";
+            string t = s.Trim();
+            if (string.Equals(t, "null", StringComparison.OrdinalIgnoreCase)
+                || t.IndexOf("JsonNull", StringComparison.Ordinal) >= 0)
+                return "unavailable";
+            return s;
         }
 
         private static string OrUnavailable(string s)

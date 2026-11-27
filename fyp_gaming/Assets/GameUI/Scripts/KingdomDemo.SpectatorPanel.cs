@@ -102,9 +102,8 @@ namespace LuanShi
                 string header = maskForeign
                     ? $"{latest.FactionName} (S{latest.Season}) — opponent turn"
                     : $"{latest.FactionName} (S{latest.Season} R{latest.RequestIndex}) — {latest.PlainAction}";
-                string outcome = maskForeign
-                    ? (latest.ResultOk ? "Opponent action completed (details hidden in seat view)" : "Opponent turn update")
-                    : latest.OutcomeLabel;
+                string outcome = DemoDisclosurePolicy.ResolveCardOutcome(
+                    maskForeign, latest.ResultOk, latest.OutcomeLabel, out bool displayOk);
                 string explanation = maskForeign
                     ? DemoDisclosurePolicy.HiddenOpponentExplanation
                     : latest.ExplanationOrNone();
@@ -112,7 +111,7 @@ namespace LuanShi
                     ? latest.ConsequenceForPerspective(_demoPerspectiveSeat)
                     : latest.ConsequenceForPerspective(null);
                 DrawActionExplanationCard(x, y, width, cardH,
-                    header, outcome, latest.ResultOk, explanation, consequence, null);
+                    header, outcome, displayOk, explanation, consequence, null);
             }
             y += cardH + 4f;
 

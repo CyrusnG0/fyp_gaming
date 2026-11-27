@@ -142,7 +142,10 @@ namespace LuanShi
                 return;
             }
 
-            float contentHeight = summaries.Count * 155f + 10f;
+            float totalSides = 0f;
+            for (int i = 0; i < summaries.Count; i++)
+                totalSides += Math.Max(1, summaries[i]?.Sides?.Count ?? 0);
+            float contentHeight = summaries.Count * 24f + totalSides * 75f + 10f;
             Rect viewRect = new Rect(x, y, width, viewH);
             _replaySeasonsScroll = GUI.BeginScrollView(viewRect, _replaySeasonsScroll, new Rect(0, 0, width - 20f, contentHeight));
 
@@ -155,8 +158,16 @@ namespace LuanShi
                 DrawSolidColor(new Rect(0, rowY, innerW, 16f), new Color(0.2f, 0.2f, 0.25f, 0.8f));
                 GUI.Label(new Rect(4f, rowY, innerW - 8f, 16f), $"[SEASON {s.Season} SUMMARY - recorded result{ReplaySeasonProgressNote(s.Season)}]", uiPanelTitle);
                 rowY += 18f;
-                rowY = DrawReplaySideSummary(s.Wei, rowY, innerW);
-                rowY = DrawReplaySideSummary(s.Shu, rowY, innerW);
+                if (s.Sides == null || s.Sides.Count == 0)
+                {
+                    GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), "Seat summaries unavailable.", uiHint);
+                    rowY += 18f;
+                }
+                else
+                {
+                    for (int si = 0; si < s.Sides.Count; si++)
+                        rowY = DrawReplaySideSummary(s.Sides[si], rowY, innerW);
+                }
 
                 rowY += 6f;
             }

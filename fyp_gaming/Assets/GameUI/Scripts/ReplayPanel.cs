@@ -153,16 +153,15 @@ namespace LuanShi
             string header = maskForeign
                 ? $"Applied #{lastEvt.TotalRequestsIndex} · {lastEvt.Faction} (S{lastEvt.Season}) — opponent turn"
                 : $"Applied #{lastEvt.TotalRequestsIndex} · {lastEvt.Faction} ({persona}, S{lastEvt.Season} R{lastEvt.RequestIndex}) · {lastEvt.PlainActionOrSummary()}";
-            string outcome = maskForeign
-                ? (lastEvt.ResultOk ? "Opponent action completed (details hidden in seat view)" : "Opponent turn update")
-                : lastEvt.OutcomeLabel;
+            string outcome = DemoDisclosurePolicy.ResolveCardOutcome(
+                maskForeign, lastEvt.ResultOk, lastEvt.OutcomeLabel, out bool displayOk);
             string explanation = maskForeign
                 ? DemoDisclosurePolicy.HiddenOpponentExplanation
                 : (lastEvt.HasRecordedExplanation ? lastEvt.ExplanationOrNone() : DemoDisclosurePolicy.NoExplanationRecorded);
             string consequence = lastEvt.ConsequenceForPerspective(_demoPerspectiveSeat);
 
             DrawActionExplanationCard(x, y, width, height,
-                header, outcome, lastEvt.ResultOk, explanation, consequence, upNext);
+                header, outcome, displayOk, explanation, consequence, upNext);
         }
 
         void DrawReplayPips(float x, float y, float width, int currentSeason, int totalSeasons)

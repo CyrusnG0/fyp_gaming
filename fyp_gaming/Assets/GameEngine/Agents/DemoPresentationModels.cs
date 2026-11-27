@@ -18,6 +18,19 @@ namespace LuanShi.Engine
             "Hidden in this seat view (opponent private statement).";
         public const string HiddenOpponentConsequence =
             "Not visible from this seat's observation (fog or private action).";
+        public const string MaskedOpponentOutcome =
+            "Opponent turn update (details hidden in seat view)";
+
+        public static string ResolveCardOutcome(bool maskForeign, bool rawOk, string rawOutcome, out bool displayOk)
+        {
+            if (maskForeign)
+            {
+                displayOk = true;
+                return MaskedOpponentOutcome;
+            }
+            displayOk = rawOk;
+            return rawOutcome;
+        }
         public const string AudienceOverviewPolicy =
             "Acting mode: map & tabs track active turn's fog view; cards & feed summarize both factions (NOT omniscient map)";
         public const string SeatOverviewPolicyPrefix =

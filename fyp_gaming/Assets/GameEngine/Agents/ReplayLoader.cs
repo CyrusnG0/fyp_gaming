@@ -289,6 +289,7 @@ namespace LuanShi.Engine
             var data = new ReplaySummaryData {
                 RunId = GetString(obj, "run_id"), ScenarioId = GetString(obj, "scenario_id", null), Seed = GetInt(obj, "seed"),
                 ManualLookupEnabled = GetBool(obj, "manual_lookup_enabled"),
+                ManualLookupEnabledRecorded = GetNullableBool(obj, "manual_lookup_enabled"),
                 SeasonsPlanned = GetInt(obj, "seasons_planned"), SeasonsPlayed = GetInt(obj, "seasons_played"),
                 StopReason = GetString(obj, "stop_reason"), State = GetString(obj, "state"),
                 Provider = GetString(obj, "provider"), Model = GetString(obj, "model"),
@@ -535,7 +536,10 @@ namespace LuanShi.Engine
         }
 
         private static string GetString(JsonObject obj, string key, string fallback = "") => obj != null && obj.TryGet(key, out JsonNode n) && n is JsonString s ? s.Value : fallback;
-        private static string GetRawOrString(JsonObject obj, string key) => obj != null && obj.TryGet(key, out JsonNode n) ? (n is JsonString s ? s.Value : n.ToString()) : "";
+        private static string GetRawOrString(JsonObject obj, string key)
+            => obj != null && obj.TryGet(key, out JsonNode n)
+                ? (n == null || n is JsonNull ? "" : (n is JsonString s ? s.Value : n.ToString()))
+                : "";
         private static int GetInt(JsonObject obj, string key, int fallback = 0) => obj != null && obj.TryGet(key, out JsonNode n) && n is JsonInt i ? (int)i.Value : fallback;
         private static int? GetNullableInt(JsonObject obj, string key)
             => obj != null && obj.TryGet(key, out JsonNode n) && n is JsonInt i ? (int?)i.Value : null;
