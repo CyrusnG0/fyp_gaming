@@ -93,7 +93,7 @@ namespace LuanShi
         void DrawSpectatorStoryView(float x, float y, float width, float bodyH, SpectatorSession session)
         {
             SpectatorActionEntry latest = session.LatestActionEntry;
-            float cardH = Mathf.Min(165f, Mathf.Max(105f, bodyH * 0.56f));
+            float cardH = Mathf.Min(190f, Mathf.Max(130f, bodyH * 0.68f));
 
             if (latest == null)
             {

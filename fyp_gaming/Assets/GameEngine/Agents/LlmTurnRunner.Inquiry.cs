@@ -41,10 +41,6 @@ namespace LuanShi.Engine
 
         private void HandleInquiry(InFlight flight, LlmResponse response)
         {
-            LastSummary = null;
-            LastWrittenSummary = null;
-            LastWrittenReason = null;
-            LastCommandJson = null;
             InvestigationRequestOptions requestOptions = InvestigationRequestOptions.Defaults();
             InvestigationRequestParseResult parsed =
                 InvestigationRequestParser.Parse(response.Text, requestOptions);
@@ -64,7 +60,7 @@ namespace LuanShi.Engine
                 string rejected = "{\"tool\":" + MiniJson.Str(request.ToolName)
                     + ",\"ok\":false,\"error_code\":\"tool_not_enabled\"}";
                 _pendingInquiryResult = rejected;
-                _pendingStepInquiryPreview = Limit(rejected, 400);
+                _pendingStepInquiryPreview = DemoInspectionExtractor.SummarizeInquiryResultJson(rejected);
                 InvalidThisTurn++;
                 LastResult = "inquiry rejected: " + request.ToolName;
                 AddActivity("inquiry", "Inquiry rejected: " + request.ToolName
@@ -110,7 +106,7 @@ namespace LuanShi.Engine
             if (string.IsNullOrEmpty(resultJson)) resultJson = BoundedInquiryFailure("inquiry_failed");
             if (resultJson.Length > cap) resultJson = BoundedInquiryFailure("response_too_large");
             _pendingInquiryResult = resultJson;
-            _pendingStepInquiryPreview = Limit(Redact(resultJson), 400);
+            _pendingStepInquiryPreview = Limit(DemoInspectionExtractor.SummarizeInquiryResultJson(Redact(resultJson)), 300);
             LastResult = "inquiry answered: " + request.ToolName;
             AddActivity("inquiry", "Inquiry answered: " + request.ToolName
                 + " (result chars=" + resultJson.Length + ", truncated="

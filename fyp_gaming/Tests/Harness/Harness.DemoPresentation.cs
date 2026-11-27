@@ -25,6 +25,7 @@ internal static partial class Harness
         TestLiveSpectatorInquiryNoteAndInvalidCards();
         RunDemoPresentationReviewChecks();
         RunDemoPresentationClarityChecks();
+        RunDemoPresentationClarityFixChecks();
     }
 
     private static void TestPersonaNonInferenceAndMissingExplanation()

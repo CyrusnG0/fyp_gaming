@@ -96,7 +96,7 @@ namespace LuanShi.Engine
         {
             if (string.IsNullOrWhiteSpace(resultJson)) return "unavailable";
             if (!StrictJson.TryParseLenientNumbers(resultJson, out JsonNode root, out _) || !(root is JsonObject obj))
-                return Clip(CleanSingleLine(resultJson), 220);
+                return FormatUnparsedPreview(resultJson);
 
             string tool = Str(obj, "tool") ?? "inquiry";
             bool hasOk = obj.TryGet("ok", out JsonNode okNode) && okNode is JsonBool;
@@ -118,12 +118,40 @@ namespace LuanShi.Engine
                 if (!string.IsNullOrEmpty(q)) bits.Add($"query=\"{Clip(q, 48)}\"");
                 if (pay.TryGet("hits", out JsonNode hitsNode) && hitsNode is JsonArray hitsArr)
                     bits.Add($"hits={hitsArr.Items.Count}");
-                string title = Str(pay, "title") ?? Str(pay, "topic");
+                else if (pay.TryGet("memories", out JsonNode memNode) && memNode is JsonArray memArr)
+                    bits.Add($"memories={memArr.Items.Count}");
+                string title = Str(pay, "title") ?? Str(pay, "topic") ?? Str(pay, "topic_id");
                 if (!string.IsNullOrEmpty(title)) bits.Add($"topic=\"{Clip(title, 48)}\"");
+                if (pay.TryGet("facts", out JsonNode factsNode) && factsNode is JsonArray factsArr && factsArr.Items.Count > 0)
+                    bits.Add($"facts={factsArr.Items.Count}");
+                if (pay.TryGet("topics", out JsonNode topicsNode) && topicsNode is JsonArray topicsArr && topicsArr.Items.Count > 0)
+                    bits.Add($"topics={topicsArr.Items.Count}");
+                string kind = Str(pay, "kind");
+                if (!string.IsNullOrEmpty(kind))
+                {
+                    bool found = pay.TryGet("found", out JsonNode fn) && fn is JsonBool fb && fb.Value;
+                    string entName = pay.TryGet("entity", out JsonNode en) && en is JsonObject eo ? (Str(eo, "name") ?? Str(eo, "id")) : null;
+                    bits.Add(!string.IsNullOrEmpty(entName) ? $"{kind} \"{Clip(entName, 36)}\"" : $"{kind} found={(found ? "true" : "false")}");
+                }
                 string summary = Str(pay, "summary") ?? Str(pay, "body") ?? Str(pay, "name");
                 if (!string.IsNullOrEmpty(summary)) bits.Add(Clip(CleanSingleLine(summary), 140));
             }
-            return bits.Count > 0 ? string.Join(", ", bits) : Clip(CleanSingleLine(resultJson), 220);
+            return bits.Count > 0 ? string.Join(", ", bits) : FormatUnparsedPreview(resultJson);
+        }
+
+        private static string FormatUnparsedPreview(string raw)
+        {
+            string cleaned = CleanSingleLine(raw);
+            if (string.IsNullOrEmpty(cleaned)) return "unavailable";
+            bool looksClippedJson = (cleaned.StartsWith("{", StringComparison.Ordinal) || cleaned.StartsWith("[", StringComparison.Ordinal))
+                && !StrictJson.TryParseLenientNumbers(cleaned, out _, out _);
+            bool alreadyClipped = cleaned.EndsWith("...", StringComparison.Ordinal) || cleaned.Length > 200;
+            if (cleaned.EndsWith("...", StringComparison.Ordinal))
+                cleaned = cleaned.Substring(0, cleaned.Length - 3).TrimEnd();
+            string trimmed = cleaned.Length > 180 ? cleaned.Substring(0, 180) + "..." : cleaned;
+            return (looksClippedJson || alreadyClipped)
+                ? $"{trimmed} (preview truncated)"
+                : trimmed;
         }
 
         public static string BuildRecordedContextSummary(string seatId, string obsJson,
@@ -276,7 +304,7 @@ namespace LuanShi.Engine
                 else
                 {
                     string activeTag = n.IsLatestForSeat
-                        ? "ACTIVE IN SUBSEQUENT PROMPTS (latest retained)"
+                        ? "LATEST SAVED NOTE (retained)"
                         : "SUPERSEDED BY LATER NOTE";
                     sb.AppendLine($"[{n.TimingLabel} · {activeTag}]");
                     sb.AppendLine($"Source: Model-authored strategic note ({who}, match-scoped)");
@@ -285,6 +313,8 @@ namespace LuanShi.Engine
                         sb.AppendLine($"Prompt link: dropped by assembly trim on request #{n.NextPromptRequestNumber.Value}");
                     else if (n.LinkedToNextPrompt && n.NextPromptRequestNumber.HasValue)
                         sb.AppendLine($"Prompt link: carried into request #{n.NextPromptRequestNumber.Value} prompt");
+                    else if (n.IsLatestForSeat)
+                        sb.AppendLine("Prompt link: delivery to subsequent prompt not established in this view");
                 }
                 if (i > 0) sb.AppendLine();
             }

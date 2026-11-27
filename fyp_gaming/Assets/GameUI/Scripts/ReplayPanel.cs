@@ -68,10 +68,10 @@ namespace LuanShi
             bool warnStatus = _replaySession.HasMismatch || _replaySession.StoppedEarlyInRecording;
             string progressLine =
                 $"S{curSeason}/{sSeasons} ({sName}) | {viewed} (persona: {persona}) | {_replaySession.HonestStatusLabel}";
-            GUI.Label(new Rect(x, y, width, 16f),
-                EllipsizeToWidth(warnStatus ? uiReason : uiSmall, progressLine, width),
-                warnStatus ? uiReason : uiSmall);
-            y += 17f;
+            GUIStyle progStyle = warnStatus ? uiReasonWrap : uiSmallWrap;
+            float hProg = Mathf.Clamp(progStyle.CalcHeight(new GUIContent(progressLine), width), 16f, 28f);
+            GUI.Label(new Rect(x, y, width, hProg), progressLine, progStyle);
+            y += hProg + 1f;
 
             DrawReplayPips(x, y, width, curSeason, totalSeasons);
             y += 12f;
@@ -99,8 +99,8 @@ namespace LuanShi
 
             DrawDemoPerspectiveBar(x, ref y, width, _replaySession.CurrentSeatId, RefreshReplayView);
 
-            // Aligned Action / Context / Result / Model's Explanation Card (strictly the last APPLIED request!)
-            float cardH = Mathf.Clamp(area.height * 0.27f, 155f, 195f);
+            // Aligned Action / Result / Model's Explanation Card (strictly the last APPLIED request!)
+            float cardH = Mathf.Clamp(area.height * 0.34f, 185f, 225f);
             DrawReplayCurrentActionCard(x, y, width, cardH);
             y += cardH + 4f;
 

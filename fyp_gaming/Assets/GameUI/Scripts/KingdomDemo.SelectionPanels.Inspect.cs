@@ -108,11 +108,12 @@ namespace LuanShi
             string owner = city.IsNeutral ? "Neutral" : SeatShort(city.OwnerSeatId);
             string moraleWarn = city.Morale < BalanceConfig.MoraleYieldPenaltyThreshold ? " (yield halved)" : "";
             string recent = DemoInspectionFormatter.BuildCityRecentChanges(city, obs, currentSeat, SeatShort);
+            string trainingText = DemoInspectionFormatter.FormatCityTrainingMetric(mine, city.Training, MyTrainingCap());
             string stats =
                 $"Source: {ViewedFactionNameFromObservation()}'s seat obs ({(mine ? "own city" : "in sight")})\n" +
                 $"Population {city.Population}  |  Food {city.Food}  |  Gold {city.Gold}\n" +
                 $"Garrison {city.Garrison} {UnitTypeName(city.GarrisonType)}  |  Morale {city.Morale}{moraleWarn}\n" +
-                $"Reclaimed {city.ReclaimPct}%  |  Defense {city.Defense}/{BalanceConfig.DefenseMax}  |  Training {city.Training}/{MyTrainingCap()}";
+                $"Reclaimed {city.ReclaimPct}%  |  Defense {city.Defense}/{BalanceConfig.DefenseMax}  |  Training {trainingText}";
 
             DrawReadOnlyInspectBox(
                 $"{city.Name} ({owner}) — City",
@@ -186,9 +187,16 @@ namespace LuanShi
                 return;
             }
 
-            float bodyContentH = hStats + 20f + hEv + 12f;
+            float bodyContentH = hStats + 20f + hEv + 18f;
             Rect view = new Rect(outer.x + 8f, outer.y + 34f, outer.width - 16f, Mathf.Max(30f, outer.height - 40f));
-            float scrollW = view.width - (bodyContentH > view.height ? 16f : 0f);
+            bool needsScroll = bodyContentH > view.height;
+            float scrollW = view.width - (needsScroll ? 18f : 2f);
+            if (needsScroll)
+            {
+                hStats = Mathf.Max(40f, uiSmallWrap.CalcHeight(new GUIContent(stats), scrollW));
+                hEv = Mathf.Max(26f, uiMonoWrap.CalcHeight(new GUIContent(eventsBody), scrollW));
+                bodyContentH = hStats + 20f + hEv + 18f;
+            }
             _inspectScroll = GUI.BeginScrollView(view, _inspectScroll, new Rect(0f, 0f, scrollW, Mathf.Max(view.height, bodyContentH)));
 
             float cy = 0f;

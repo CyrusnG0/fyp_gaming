@@ -33,10 +33,6 @@ namespace LuanShi.Engine
         /// </summary>
         private void HandleDeliberationInquiry(InFlight flight, LlmResponse response)
         {
-            LastSummary = null;
-            LastWrittenSummary = null;
-            LastWrittenReason = null;
-            LastCommandJson = null;
             InvestigationRequestOptions options = BuildInquiryOptions();
             InvestigationRequestParseResult parsed =
                 InvestigationRequestParser.Parse(response.Text, options);
@@ -132,7 +128,7 @@ namespace LuanShi.Engine
                 new DeliberationSettlement { ElapsedMillis = 0, Failed = technicalFailure });
 
             _pendingInquiryResult = resultJson;
-            _pendingStepInquiryPreview = Limit(Redact(resultJson), 400);
+            _pendingStepInquiryPreview = Limit(DemoInspectionExtractor.SummarizeInquiryResultJson(Redact(resultJson)), 300);
             RetainInquiryResult(resultJson);
             LogInquiryResult(request.ToolName, resultJson);
             InquiriesThisTurn++;
@@ -192,10 +188,6 @@ namespace LuanShi.Engine
         /// </summary>
         private void HandleDeliberationNote(InFlight flight, LlmResponse response)
         {
-            LastSummary = null;
-            LastWrittenSummary = null;
-            LastWrittenReason = null;
-            LastCommandJson = null;
             string text = null;
             string error = null;
             if (!(StrictJson.TryParse(response.Text, out JsonNode root, out _) && root is JsonObject obj)

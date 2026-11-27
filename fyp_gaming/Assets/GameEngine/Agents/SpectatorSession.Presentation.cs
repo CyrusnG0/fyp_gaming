@@ -199,9 +199,12 @@ namespace LuanShi.Engine
                     : !string.IsNullOrEmpty(step.ResultError)
                         ? $"Inquiry not answered ({step.ResultError})"
                         : $"Answered ({step.InquiryResultChars ?? 0} chars; 0 CP, read-only)";
-                string resSum = !string.IsNullOrEmpty(step.InquiryResultPreview)
-                    ? DemoInspectionExtractor.SummarizeInquiryResultJson(step.InquiryResultPreview)
-                    : null;
+                string previewText = step.InquiryResultPreview;
+                string resSum = string.IsNullOrEmpty(previewText)
+                    ? null
+                    : (previewText.TrimStart().StartsWith("{", StringComparison.Ordinal)
+                        ? DemoInspectionExtractor.SummarizeInquiryResultJson(previewText)
+                        : previewText);
                 conseq = !step.ParseOk
                     ? DemoActionDescriber.BuildConsequences(
                         null, false, true, false, false, true, step.ResultError, step.SeatId,
@@ -340,13 +343,13 @@ namespace LuanShi.Engine
                 FactionName = string.IsNullOrEmpty(record.FactionName) ? record.SeatId : record.FactionName,
                 PersonaId = DemoDisclosurePolicy.FormatPersona(record.PersonaId),
                 PlainAction = plain,
-                CommandJson = _runner.LastCommandJson,
+                CommandJson = isEndTurn ? _runner.LastCommandJson : null,
                 ParseOk = isEndTurn,
                 ResultOk = isEndTurn,
                 ResultRecorded = true,
                 OutcomeLabel = outcomeLabel,
-                WrittenSummary = _runner.LastWrittenSummary,
-                WrittenReason = _runner.LastWrittenReason,
+                WrittenSummary = isEndTurn ? _runner.LastWrittenSummary : null,
+                WrittenReason = isEndTurn ? _runner.LastWrittenReason : null,
                 ConsequencesSummary = conseq,
                 ConsequencesBySeat = perSeat,
                 PromptVersion = _runner.LastPromptVersion,

@@ -149,7 +149,7 @@ namespace LuanShi.Engine
                     }
                     case "battle_siege":
                     {
-                        string attArmy = Val(ev, "attacker_army_id");
+                        string attArmy = Val(ev, "army_id") ?? Val(ev, "attacker_army_id");
                         if (!string.Equals(attArmy, army.Id, StringComparison.Ordinal)) continue;
                         string outText = DemoActionDescriber.OutcomeLabel(Val(ev, "outcome"));
                         string city = Entity(Val(ev, "city_id"), cityName, "city");
@@ -163,7 +163,9 @@ namespace LuanShi.Engine
                     case "army_routed":
                     {
                         if (!string.Equals(Val(ev, "army_id"), army.Id, StringComparison.Ordinal)) continue;
-                        lines.Add($"S{ev.Season}: Routed to {Val(ev, "to") ?? "rear"} (lost {Val(ev, "troops_lost") ?? "?"} extra troops)");
+                        string lost = Val(ev, "rout_loss") ?? Val(ev, "troops_lost");
+                        string lostText = IsKnown(lost) ? lost : "?";
+                        lines.Add($"S{ev.Season}: Routed to {Val(ev, "to") ?? "rear"} (lost {lostText} extra troops)");
                         break;
                     }
                     case "garrison_converted":
@@ -281,6 +283,9 @@ namespace LuanShi.Engine
             string r = resolver != null ? resolver(id) : null;
             return !string.IsNullOrEmpty(r) ? r : id;
         }
+
+        public static string FormatCityTrainingMetric(bool isOwnCity, int training, int viewerCap)
+            => isOwnCity ? $"{training}/{viewerCap}" : training.ToString(CultureInfo.InvariantCulture);
 
         public static string FormatEvidenceInquiryAndNoteBlock(ReplayEvidenceInput input)
         {

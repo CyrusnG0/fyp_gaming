@@ -247,6 +247,27 @@ namespace LuanShi.Engine
                         parts.Add($"Spy mission exposed ({actor})");
                         break;
                     }
+                    case "garrison_converted":
+                    {
+                        string armyId = Val(ev, "army_id");
+                        string troops = Val(ev, "troops");
+                        string unit = Val(ev, "unit_type") ?? "infantry";
+                        string mode = Val(ev, "mode");
+                        string armyText = !string.IsNullOrEmpty(armyId) ? EntityText(armyId, armyLabel, "army") : null;
+                        string armyRef = string.IsNullOrEmpty(armyId)
+                            ? "field army"
+                            : (!string.IsNullOrEmpty(armyText) && !string.Equals(armyText, armyId, StringComparison.Ordinal)
+                                ? $"{armyText} ({armyId})"
+                                : armyId);
+                        string verb = mode == "merged" ? "Reinforced"
+                            : mode == "formed" ? "Formed"
+                            : "Converted to";
+                        if (!string.IsNullOrEmpty(troops) && !string.IsNullOrEmpty(armyId))
+                            parts.Add($"{verb} {armyRef} (+{troops} {unit})");
+                        else if (!string.IsNullOrEmpty(mode))
+                            parts.Add($"Garrison converted ({mode})");
+                        break;
+                    }
                 }
             }
         }

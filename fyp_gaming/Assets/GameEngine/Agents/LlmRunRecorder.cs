@@ -310,6 +310,8 @@ namespace LuanShi.Engine
             _pendingStepInquiryPreview = null;
             _pendingStepNoteText = null;
 
+            bool isActionOrEndTurnStep = string.IsNullOrEmpty(inquiryTool) && !isNote && parseOk && !isProviderFailure;
+
             StepRecorded?.Invoke(new LlmRunnerStepEvent
             {
                 Season = flight.Season,
@@ -342,8 +344,8 @@ namespace LuanShi.Engine
                 IsCancelled = isCancelled,
                 IsEmptyResponse = isEmpty,
                 ErrorKind = response != null ? response.Error.ToString() : LlmErrorKind.Network.ToString(),
-                WrittenSummary = LastWrittenSummary,
-                WrittenReason = LastWrittenReason,
+                WrittenSummary = isActionOrEndTurnStep ? LastWrittenSummary : null,
+                WrittenReason = isActionOrEndTurnStep ? LastWrittenReason : null,
                 InputTokens = response?.InputTokens,
                 OutputTokens = response?.OutputTokens,
                 ReasoningTokens = response?.ReasoningTokens,
