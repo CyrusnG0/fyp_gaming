@@ -203,6 +203,15 @@ namespace LuanShi
                 OutputTokens = rec.OutputTokens,
                 ReasoningTokens = rec.ReasoningTokensReported,
                 LatencyMs = rec.LatencyMs,
+                InquiryQuerySummary = rec.InquiryQuerySummary,
+                LinkedInquiryResultText = rec.LinkedInquiryResultText,
+                LinkedInquiryDeliveredToNextPrompt = rec.LinkedInquiryDeliveredToNextPrompt,
+                LinkedNextRequestNumber = rec.LinkedNextRequestNumber,
+                IsStrategicNote = rec.IsStrategicNote,
+                NoteSavedOk = rec.NoteSavedOk,
+                RecordedNoteText = rec.RecordedNoteText,
+                LinkedNoteInNextPrompt = rec.LinkedNoteInNextPrompt,
+                LinkedNoteTrimmedInNextPrompt = rec.LinkedNoteTrimmedInNextPrompt,
             });
 
             if (maskForeign)

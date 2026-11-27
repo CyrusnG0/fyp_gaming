@@ -211,7 +211,7 @@ namespace LuanShi
             string seatName = obs != null ? obs.Faction(currentSeat)?.Name : null;
             if (string.IsNullOrEmpty(seatName)) seatName = currentSeat;
             string chronicleTitle =
-                $"Campaign chronicle (visible to {seatName}) — {records.Count} entries" +
+                $"Campaign chronicle ({seatName}'s visible events) — {records.Count} entries" +
                 (obs != null ? $" (season {obs.Season} · {PhaseLabel(obs.Phase)})" : "");
             GUI.Label(new Rect(p.x + 20, p.y + 52, TabPanelWidth - 40f, 22),
                 EllipsizeToWidth(body, chronicleTitle, TabPanelWidth - 40f), body);

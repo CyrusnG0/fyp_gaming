@@ -37,12 +37,11 @@ namespace LuanShi
 
             uiInputLocked = true;
             uiLockReason = SpectatorLockReason;
-            selCity = null;
-            selArmy = null;
-            locationChoiceOpen = false;
-            statusMsg = "Live spectator — LLM-controlled factions; manual orders locked";
+            ClearReadOnlyInspectionSelection();
+            statusMsg = "Live spectator — LLM-controlled factions; click visible city/army to inspect";
             _demoPerspectiveSeat = null;
             _spectatorShowEvidence = false;
+            _spectatorSubTab = "story";
             spectatorSummaryNotified = SpectatorState.NotStarted;
             spectatorSyncedTotalActions = -1;
             spectatorSyncedTurnActions = -1;

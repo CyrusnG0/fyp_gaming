@@ -131,7 +131,7 @@ namespace LuanShi
         {
             GUI.Label(new Rect(x, y, width, 16f), "SEASON-BY-SEASON SUMMARY:", uiPanelTitle);
             y += 18f;
-            GUI.Label(new Rect(x, y, width, 14f), "Recorded historical results from the saved run, not live playback state.", uiHint);
+            GUI.Label(new Rect(x, y, width, 14f), EllipsizeToWidth(uiMonoTiny, "Recorded historical results from the saved run, not live playback state.", width), uiMonoTiny);
             y += 15f;
             float viewH = height - 33f;
 
@@ -197,14 +197,14 @@ namespace LuanShi
             GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f),
                 $"{side.Faction}: Food {side.BeforeFood}->{side.AfterFood}, Gold {side.BeforeGold}->{side.AfterGold} | Lookups: {side.LookupsDisplay}", uiSmall);
             rowY += 15f;
-            GUI.Label(new Rect(12f, rowY, innerW - 16f, 14f), $"Requests: {side.ActionCountsSummary}", uiHint);
+            GUI.Label(new Rect(12f, rowY, innerW - 16f, 14f), EllipsizeToWidth(uiMonoTiny, $"Requests: {side.ActionCountsSummary}", innerW - 16f), uiMonoTiny);
             rowY += 15f;
             if (!string.IsNullOrEmpty(side.TurnEndReasonsSummary))
             {
-                GUI.Label(new Rect(12f, rowY, innerW - 16f, 14f), $"End: {side.TurnEndReasonsSummary}", uiHint);
+                GUI.Label(new Rect(12f, rowY, innerW - 16f, 14f), EllipsizeToWidth(uiMonoTiny, $"End: {side.TurnEndReasonsSummary}", innerW - 16f), uiMonoTiny);
                 rowY += 15f;
             }
-            GUI.Label(new Rect(12f, rowY, innerW - 16f, 14f), $"Troops: {side.TroopSummary}", uiHint);
+            GUI.Label(new Rect(12f, rowY, innerW - 16f, 14f), EllipsizeToWidth(uiMonoTiny, $"Troops: {side.TroopSummary}", innerW - 16f), uiMonoTiny);
             return rowY + 15f + 6f;
         }
     }

@@ -28,13 +28,11 @@ namespace LuanShi
 
             uiInputLocked = true;
             uiLockReason = ReplayLockReason;
-            selCity = null;
-            selArmy = null;
-            locationChoiceOpen = false;
+            ClearReadOnlyInspectionSelection();
             _demoPerspectiveSeat = null;
             _replayEvidenceShowVerification = false;
             _replayEvidenceInspectNext = false;
-            statusMsg = "Offline match replay — zero model calls; controls are docked on the right";
+            statusMsg = "Offline match replay (0 API calls) — click visible city/army to inspect";
 
             _replayPresets = ReplayCatalog.LoadPresets();
             string runKey = !string.IsNullOrEmpty(replayRunId) ? replayRunId : ReplayCatalog.TreatyAttackRunId;
@@ -99,6 +97,7 @@ namespace LuanShi
             _replayEvidenceInspectNext = false;
             _replayChooserOpen = false;
             ApplyReplayVisuals();
+            ClearReadOnlyInspectionSelection();
             SyncReplayBoardAndFog();
             Debug.Log("[Replay] initialized with " + _replayBundle.Requests.Count + " requests from " + runKey);
         }
@@ -258,6 +257,7 @@ namespace LuanShi
             _replaySyncedRequestIndex = -1;
             _replayFinalReportLogged = false;
             ApplyReplayVisuals();
+            ClearReadOnlyInspectionSelection();
             SyncReplayBoardAndFog();
         }
 

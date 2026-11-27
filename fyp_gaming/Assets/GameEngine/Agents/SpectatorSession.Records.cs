@@ -84,6 +84,11 @@ namespace LuanShi.Engine
         public string ResponseText { get; internal set; }
         public string ContextReportJson { get; internal set; }
         public string SpatialTruncationJson { get; internal set; }
+        public string RecordedContextSummary { get; internal set; }
+        public string InquiryQuerySummary { get; internal set; }
+        public string InquiryResultPreview { get; internal set; }
+        public bool IsStrategicNote { get; internal set; }
+        public string StrategicNoteText { get; internal set; }
         public int? InputTokens { get; internal set; }
         public int? OutputTokens { get; internal set; }
         public int? ReasoningTokens { get; internal set; }
@@ -127,7 +132,11 @@ namespace LuanShi.Engine
         public string ResultError;
         public string InquiryTool;
         public int? InquiryResultChars;
+        public string InquiryQuerySummary;
+        public string InquiryResultPreview;
         public bool IsStrategicNote;
+        public string StrategicNoteText;
+        public string ContextObsJson;
         public bool IsEndTurn;
         public bool IsProviderFailure;
         public bool IsCancelled;

@@ -134,6 +134,12 @@ namespace LuanShi.Engine
                 }
             }
 
+            string ctxReport = _runner?.ContextReportJsonForSeat(seatId);
+            string spReport = _runner?.SpatialTruncationForSeat(seatId)?.ToJson();
+            string obsCtx = actorBefore != null
+                ? DemoInspectionExtractor.BuildRecordedContextSummary(seatId, actorBefore.ToJson(), ctxReport, spReport, null, null)
+                : null;
+
             AppendFeedEntry(new SpectatorActionEntry
             {
                 Sequence = ++_actionFeedSeq,
@@ -159,8 +165,9 @@ namespace LuanShi.Engine
                 UserPrompt = _runner?.LastUserPrompt,
                 PromptExcerpt = _runner?.LastPromptExcerpt,
                 ResponseText = _runner?.LastResponseText,
-                ContextReportJson = _runner?.ContextReportJsonForSeat(seatId),
-                SpatialTruncationJson = _runner?.SpatialTruncationForSeat(seatId)?.ToJson(),
+                ContextReportJson = ctxReport,
+                SpatialTruncationJson = spReport,
+                RecordedContextSummary = obsCtx,
                 InputTokens = _runner?.LastInputTokens,
                 OutputTokens = _runner?.LastOutputTokens,
                 ReasoningTokens = _runner?.LastReasoningTokens,
@@ -185,23 +192,36 @@ namespace LuanShi.Engine
             string conseq;
             if (!string.IsNullOrEmpty(step.InquiryTool))
             {
-                plain = step.ParseOk ? $"Consulted {step.InquiryTool}" : "Invalid inquiry request";
+                string qLbl = !string.IsNullOrEmpty(step.InquiryQuerySummary) ? step.InquiryQuerySummary : step.InquiryTool;
+                plain = step.ParseOk ? $"Read-only inquiry (not an order): Consulted {qLbl}" : "Invalid inquiry request";
                 outcomeLabel = !step.ParseOk
                     ? $"Invalid inquiry ({step.ResultError ?? "invalid"})"
                     : !string.IsNullOrEmpty(step.ResultError)
                         ? $"Inquiry not answered ({step.ResultError})"
-                        : $"Answered ({step.InquiryResultChars ?? 0} chars; read-only)";
-                conseq = DemoActionDescriber.BuildConsequences(
-                    null, false, true, step.ParseOk, step.ResultOk ?? false, true, step.ResultError, step.SeatId,
-                    null, null, null, null, false, ResolveSeatName, ResolveCityName, ResolveArmyName);
+                        : $"Answered ({step.InquiryResultChars ?? 0} chars; 0 CP, read-only)";
+                string resSum = !string.IsNullOrEmpty(step.InquiryResultPreview)
+                    ? DemoInspectionExtractor.SummarizeInquiryResultJson(step.InquiryResultPreview)
+                    : null;
+                conseq = !step.ParseOk
+                    ? DemoActionDescriber.BuildConsequences(
+                        null, false, true, false, false, true, step.ResultError, step.SeatId,
+                        null, null, null, null, false, ResolveSeatName, ResolveCityName, ResolveArmyName)
+                    : (!string.IsNullOrEmpty(resSum)
+                        ? $"No game-state change (read-only inquiry). Returned: {resSum}"
+                        : "No game-state change (read-only inquiry).");
             }
             else if (step.IsStrategicNote)
             {
-                plain = step.ParseOk ? "Saved private strategic note" : "Invalid strategic note";
-                outcomeLabel = step.ParseOk
-                    ? "Note saved (private deliberation)"
+                bool savedOk = step.ParseOk && string.IsNullOrEmpty(step.ResultError);
+                plain = savedOk
+                    ? $"Saved private strategic note ({step.StrategicNoteText?.Length ?? 0} chars)"
+                    : "Invalid strategic note";
+                outcomeLabel = savedOk
+                    ? "Saved private strategic note (untrusted data; 0 CP)"
                     : $"Invalid note ({step.ResultError ?? "rejected"})";
-                conseq = "No game-state change (read-only inquiry or private note).";
+                conseq = savedOk && !string.IsNullOrEmpty(step.StrategicNoteText)
+                    ? $"No game-state change (private note). Note: \"{step.StrategicNoteText}\""
+                    : "No game-state change (private note).";
             }
             else if (step.IsProviderFailure)
             {
@@ -239,6 +259,12 @@ namespace LuanShi.Engine
                 ? step.FactionName
                 : (ResolveSeatName(step.SeatId) ?? step.SeatId);
 
+            if (step.IsStrategicNote) RecordLiveNoteEntry(step, facName);
+            string obsCtx = !string.IsNullOrEmpty(step.ContextObsJson)
+                ? DemoInspectionExtractor.BuildRecordedContextSummary(step.SeatId, step.ContextObsJson,
+                    step.ContextReportJson, step.SpatialTruncationJson, null, null)
+                : null;
+
             AppendFeedEntry(new SpectatorActionEntry
             {
                 Sequence = ++_actionFeedSeq,
@@ -266,6 +292,11 @@ namespace LuanShi.Engine
                 ResponseText = step.ResponseText,
                 ContextReportJson = step.ContextReportJson,
                 SpatialTruncationJson = step.SpatialTruncationJson,
+                RecordedContextSummary = obsCtx,
+                InquiryQuerySummary = step.InquiryQuerySummary,
+                InquiryResultPreview = step.InquiryResultPreview,
+                IsStrategicNote = step.IsStrategicNote,
+                StrategicNoteText = step.StrategicNoteText,
                 InputTokens = step.InputTokens,
                 OutputTokens = step.OutputTokens,
                 ReasoningTokens = step.ReasoningTokens,

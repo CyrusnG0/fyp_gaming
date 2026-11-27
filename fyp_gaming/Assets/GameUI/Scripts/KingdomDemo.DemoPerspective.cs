@@ -102,31 +102,35 @@ namespace LuanShi
             bool outcomeOk,
             string explanationText,
             string consequenceText,
-            string footerHint)
+            string footerHint,
+            string recordedContextText = null)
         {
             var cardRect = new Rect(x, y, width, height);
             FillRect(cardRect, PanelEdge);
             FillRect(new Rect(x + 1f, y + 1f, width - 2f, height - 2f), ParchmentPanel);
 
             float pad = 6f;
-            float innerW = width - pad * 2f - 14f;
-            float bodyH = 0f;
+            float innerW = width - pad * 2f - 18f;
+            var tinyWrap = new GUIStyle(uiMonoTiny) { wordWrap = true, clipping = TextClipping.Clip };
 
             string expHeader = $"{DemoDisclosurePolicy.ExplanationLabel} ({DemoDisclosurePolicy.ExplanationDisclaimer}):";
             string safeExp = string.IsNullOrEmpty(explanationText) ? DemoDisclosurePolicy.NoExplanationRecorded : explanationText;
             string safeConseq = string.IsNullOrEmpty(consequenceText) ? "Delta unavailable." : consequenceText;
+            bool hasCtx = !string.IsNullOrEmpty(recordedContextText);
 
             float hHead = Mathf.Max(16f, uiSmallWrap.CalcHeight(new GUIContent(headerText ?? ""), innerW));
             float hOut = Mathf.Max(15f, uiSmallWrap.CalcHeight(new GUIContent(outcomeText ?? ""), innerW));
-            float hExpLbl = Mathf.Max(13f, uiMonoTiny.CalcHeight(new GUIContent(expHeader), innerW));
+            float hCtxLbl = hasCtx ? 13f : 0f;
+            float hCtx = hasCtx ? Mathf.Max(13f, tinyWrap.CalcHeight(new GUIContent(recordedContextText), innerW)) : 0f;
+            float hExpLbl = Mathf.Max(13f, tinyWrap.CalcHeight(new GUIContent(expHeader), innerW));
             float hExp = Mathf.Max(15f, uiSmallWrap.CalcHeight(new GUIContent(safeExp), innerW));
             float hConsLbl = 13f;
             float hCons = Mathf.Max(15f, uiSmallWrap.CalcHeight(new GUIContent(safeConseq), innerW));
-            float hFoot = string.IsNullOrEmpty(footerHint) ? 0f : Mathf.Max(13f, uiMonoTiny.CalcHeight(new GUIContent(footerHint), innerW));
+            float hFoot = string.IsNullOrEmpty(footerHint) ? 0f : Mathf.Max(14f, tinyWrap.CalcHeight(new GUIContent(footerHint), innerW));
 
-            bodyH = hHead + hOut + hExpLbl + hExp + hConsLbl + hCons + hFoot + 14f;
+            float bodyH = hHead + hOut + (hasCtx ? hCtxLbl + hCtx + 2f : 0f) + hExpLbl + hExp + hConsLbl + hCons + (hFoot > 0f ? hFoot + 6f : 0f) + 14f;
             Rect viewRect = new Rect(x + pad, y + 4f, width - pad * 2f, height - 8f);
-            float scrollW = width - pad * 2f - (bodyH > viewRect.height ? 16f : 0f);
+            float scrollW = width - pad * 2f - (bodyH > viewRect.height ? 18f : 2f);
             _demoActionCardScroll = GUI.BeginScrollView(viewRect, _demoActionCardScroll,
                 new Rect(0f, 0f, scrollW, Mathf.Max(viewRect.height, bodyH)));
 
@@ -139,18 +143,30 @@ namespace LuanShi
             GUI.Label(new Rect(0f, cy, scrollW, hOut), outcomeText ?? "", outcomeOk ? uiSmallWrap : uiReasonWrap);
             cy += hOut + 2f;
 
-            GUI.Label(new Rect(0f, cy, scrollW, hConsLbl), "Consequence:", uiMonoTiny);
+            if (hasCtx)
+            {
+                GUI.Label(new Rect(0f, cy, scrollW, hCtxLbl), "Context seen (recorded snapshot — not full prompt):", tinyWrap);
+                cy += hCtxLbl;
+                GUI.Label(new Rect(0f, cy, scrollW, hCtx), recordedContextText, tinyWrap);
+                cy += hCtx + 2f;
+            }
+
+            GUI.Label(new Rect(0f, cy, scrollW, hConsLbl), "Result & deltas (replayed / observed):", tinyWrap);
             cy += hConsLbl;
             GUI.Label(new Rect(0f, cy, scrollW, hCons), safeConseq, uiSmallWrap);
             cy += hCons + 2f;
 
-            GUI.Label(new Rect(0f, cy, scrollW, hExpLbl), expHeader, uiMonoTiny);
+            GUI.Label(new Rect(0f, cy, scrollW, hExpLbl), expHeader, tinyWrap);
             cy += hExpLbl;
             GUI.Label(new Rect(0f, cy, scrollW, hExp), safeExp, uiSmallWrap);
-            cy += hExp + 2f;
+            cy += hExp + 3f;
 
             if (!string.IsNullOrEmpty(footerHint))
-                GUI.Label(new Rect(0f, cy, scrollW, hFoot), footerHint, uiMonoTiny);
+            {
+                FillRect(new Rect(0f, cy, scrollW, 1f), PanelEdge);
+                cy += 3f;
+                GUI.Label(new Rect(0f, cy, scrollW, hFoot), footerHint, tinyWrap);
+            }
 
             GUI.EndScrollView();
         }

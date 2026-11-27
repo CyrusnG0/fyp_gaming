@@ -516,6 +516,7 @@ namespace LuanShi.Engine
             _currentRequestIndex++;
             if (_currentRequestIndex >= _bundle.Requests.Count)
             {
+                AttachStepContextAndBoundary(feedEvt, req, null, isNote);
                 OnEventReplayed?.Invoke(feedEvt);
                 FinishReplay();
                 if (_hasDivergence && PauseOnDivergence) _state = ReplayState.Paused;
@@ -544,6 +545,7 @@ namespace LuanShi.Engine
                 _turnOpen = true;
             }
 
+            AttachStepContextAndBoundary(feedEvt, req, nextReq, isNote);
             OnEventReplayed?.Invoke(feedEvt);
             if (_hasDivergence && PauseOnDivergence) _state = ReplayState.Paused;
             return true;

@@ -303,6 +303,13 @@ namespace LuanShi.Engine
                         || LastResult.StartsWith("strategic note storage", StringComparison.Ordinal))));
             bool isEndTurn = string.IsNullOrEmpty(inquiryTool) && string.Equals(LastResult, "end_turn", StringComparison.Ordinal);
 
+            string stepInquiryQuery = _pendingStepInquiryQuery;
+            string stepInquiryPreview = _pendingStepInquiryPreview;
+            string stepNoteText = _pendingStepNoteText;
+            _pendingStepInquiryQuery = null;
+            _pendingStepInquiryPreview = null;
+            _pendingStepNoteText = null;
+
             StepRecorded?.Invoke(new LlmRunnerStepEvent
             {
                 Season = flight.Season,
@@ -325,7 +332,11 @@ namespace LuanShi.Engine
                 ResultError = Redact(resultError),
                 InquiryTool = inquiryTool,
                 InquiryResultChars = inquiryResultChars,
+                InquiryQuerySummary = stepInquiryQuery,
+                InquiryResultPreview = stepInquiryPreview,
                 IsStrategicNote = isNote,
+                StrategicNoteText = stepNoteText,
+                ContextObsJson = Redact(flight.ObservationJson),
                 IsEndTurn = isEndTurn,
                 IsProviderFailure = isProviderFailure,
                 IsCancelled = isCancelled,

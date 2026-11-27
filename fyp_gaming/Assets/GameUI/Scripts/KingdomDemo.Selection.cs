@@ -69,7 +69,11 @@ namespace LuanShi
 
             var node = TBTK.GridManager.GetNode(locationChoiceX, locationChoiceZ);
             var city = obs != null ? obs.Cities.Find(c => c.X == locationChoiceX && c.Z == locationChoiceZ) : null;
-            var army = obs != null ? obs.ArmiesOf(currentSeat).Find(a => a.X == locationChoiceX && a.Z == locationChoiceZ) : null;
+            var army = obs != null
+                ? (IsReadOnlyMapInspection
+                    ? obs.Armies.Find(a => a.X == locationChoiceX && a.Z == locationChoiceZ)
+                    : obs.ArmiesOf(currentSeat).Find(a => a.X == locationChoiceX && a.Z == locationChoiceZ))
+                : null;
             if (node == null || city == null || army == null)
             {
                 locationChoiceOpen = false;
@@ -111,6 +115,7 @@ namespace LuanShi
                 locationChoiceOpen = false;
                 selCity = city;
                 selArmy = null;
+                selScoutedCity = null;
             }
             string armyLabel = $"{army.Name} ({UnitTypeName(army.UnitType)})";
             if (GUI.Button(new Rect(x + 12f, y + 76f, width - 24f, 28f),
@@ -119,9 +124,13 @@ namespace LuanShi
                 locationChoiceOpen = false;
                 selArmy = army;
                 selCity = null;
-                TBTK.GridIndicator.SetSelect(node);
-                ShowArmyMoveTargets(army);
-                statusMsg = "Selected " + army.Name + " (" + UnitTypeName(army.UnitType) + ") — choose a destination";
+                selScoutedCity = null;
+                if (!uiInputLocked)
+                {
+                    TBTK.GridIndicator.SetSelect(node);
+                    ShowArmyMoveTargets(army);
+                    statusMsg = "Selected " + army.Name + " (" + UnitTypeName(army.UnitType) + ") — choose a destination";
+                }
             }
         }
 

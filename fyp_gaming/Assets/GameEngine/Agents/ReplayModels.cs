@@ -168,6 +168,16 @@ namespace LuanShi.Engine
         public string RecordedReason;
         public string ContextReportJson;
         public string SpatialTruncationJson;
+        public string RecordedContextSummary;
+        public string InquiryQuerySummary;
+        public string LinkedInquiryResultText;
+        public bool LinkedInquiryDeliveredToNextPrompt;
+        public bool IsStrategicNote;
+        public bool NoteSavedOk;
+        public string RecordedNoteText;
+        public bool LinkedNoteInNextPrompt;
+        public bool LinkedNoteTrimmedInNextPrompt;
+        public int? LinkedNextRequestNumber;
 
         public bool HasRecordedExplanation
             => DemoDisclosurePolicy.CleanText(RecordedSummary) != null
@@ -209,6 +219,17 @@ namespace LuanShi.Engine
         public string RolloverConsequencesSummary;
         public Dictionary<string, string> ConsequencesBySeat;
         public Dictionary<string, string> RolloverConsequencesBySeat;
+        public string RecordedContextSummary;
+        public string InquiryQuerySummary;
+        public string LinkedInquiryResultText;
+        public bool LinkedInquiryDeliveredToNextPrompt;
+        public bool IsStrategicNote;
+        public bool NoteSavedOk;
+        public string RecordedNoteText;
+        public bool LinkedNoteInNextPrompt;
+        public bool LinkedNoteTrimmedInNextPrompt;
+        public int? LinkedNextRequestNumber;
+        public string NextBoundarySummary;
         /// <summary>Provider-reported reasoning-token count for the request; null when none was reported.</summary>
         public int? ReasoningTokens;
         public string ObservationHash;

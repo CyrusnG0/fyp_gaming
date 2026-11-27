@@ -99,8 +99,8 @@ namespace LuanShi
 
             DrawDemoPerspectiveBar(x, ref y, width, _replaySession.CurrentSeatId, RefreshReplayView);
 
-            // Aligned Action / Model's Explanation / Consequence Card (strictly the last APPLIED request!)
-            float cardH = 132f;
+            // Aligned Action / Context / Result / Model's Explanation Card (strictly the last APPLIED request!)
+            float cardH = Mathf.Clamp(area.height * 0.27f, 155f, 195f);
             DrawReplayCurrentActionCard(x, y, width, cardH);
             y += cardH + 4f;
 
@@ -108,16 +108,21 @@ namespace LuanShi
             DrawReplayScoreboards(x, y, width);
             y += 38f;
 
-            // Sub-navigation: Event Feed | Seasons | Evidence (P1 developer view off by default)
-            float tabW = (width - 8f) / 3f;
-            if (GUI.Button(new Rect(x, y, tabW, 20f), "Event Feed", _replaySubTab == "feed" ? uiTabActive : uiButton)) _replaySubTab = "feed";
-            if (GUI.Button(new Rect(x + tabW + 4f, y, tabW, 20f), "Seasons", _replaySubTab == "seasons" ? uiTabActive : uiButton)) _replaySubTab = "seasons";
-            if (GUI.Button(new Rect(x + (tabW + 4f) * 2f, y, tabW, 20f), "Evidence", _replaySubTab == "evidence" ? uiTabActive : uiButton)) _replaySubTab = "evidence";
+            // Sub-navigation: Feed | Seasons | Notes | Evidence (P1 developer view off by default)
+            float tabW = (width - 12f) / 4f;
+            GUIStyle tAct = CompactButtonStyle(uiTabActive);
+            GUIStyle tIdle = CompactButtonStyle(uiButton);
+            if (GUI.Button(new Rect(x, y, tabW, 20f), "Feed", _replaySubTab == "feed" ? tAct : tIdle)) _replaySubTab = "feed";
+            if (GUI.Button(new Rect(x + tabW + 4f, y, tabW, 20f), "Seasons", _replaySubTab == "seasons" ? tAct : tIdle)) _replaySubTab = "seasons";
+            if (GUI.Button(new Rect(x + (tabW + 4f) * 2f, y, tabW, 20f), "Notes", _replaySubTab == "notes" ? tAct : tIdle)) _replaySubTab = "notes";
+            if (GUI.Button(new Rect(x + (tabW + 4f) * 3f, y, tabW, 20f), "Evidence", _replaySubTab == "evidence" ? tAct : tIdle)) _replaySubTab = "evidence";
             y += 24f;
 
             float subH = Mathf.Max(80f, area.yMax - y - 8f);
             if (_replaySubTab == "seasons")
                 DrawReplaySeasonSummaries(x, y, width, subH);
+            else if (_replaySubTab == "notes")
+                DrawReplayNotes(x, y, width, subH);
             else if (_replaySubTab == "evidence")
                 DrawReplayEvidence(x, y, width, subH);
             else
@@ -127,14 +132,15 @@ namespace LuanShi
         void DrawReplayCurrentActionCard(float x, float y, float width, float height)
         {
             ReplayFeedEvent lastEvt = _replaySession.LastAppliedFeedEvent;
+            ReplayRequestRecord appliedRec = _replaySession.LastAppliedRecord;
             ReplayRequestRecord nextRec = _replaySession.NextQueuedRecord;
-            string upNext = null;
-            if (nextRec != null)
-            {
-                string nextFaction = engine?.State?.FindFaction(nextRec.SeatId)?.Name ?? nextRec.SeatId;
-                int nextNum = nextRec.TotalRequests > 0 ? nextRec.TotalRequests : (_replaySession.CurrentRequestIndex + 1);
-                upNext = $"Up next: #{nextNum} {nextFaction} (Season {nextRec.Season}) — map currently views {ViewedFactionNameFromObservation()}";
-            }
+            string upNext = DemoInspectionFormatter.BuildNextBoundaryHint(
+                appliedRec,
+                nextRec,
+                _replaySession.IsCompleted,
+                ViewedFactionNameFromObservation(),
+                _demoPerspectiveSeat,
+                seat => engine?.State?.FindFaction(seat)?.Name ?? seat);
 
             if (lastEvt == null)
             {
@@ -144,24 +150,30 @@ namespace LuanShi
                     true,
                     DemoDisclosurePolicy.NoExplanationRecorded,
                     "No state change yet.",
-                    upNext);
+                    upNext,
+                    "Click any visible city or army on the map to inspect permitted details.");
                 return;
             }
 
             bool maskForeign = IsForeignSeatHiddenInView(lastEvt.SeatId);
             string persona = string.IsNullOrEmpty(lastEvt.PersonaId) ? "unknown" : lastEvt.PersonaId;
             string header = maskForeign
-                ? $"Applied #{lastEvt.TotalRequestsIndex} · {lastEvt.Faction} (S{lastEvt.Season}) — opponent turn"
-                : $"Applied #{lastEvt.TotalRequestsIndex} · {lastEvt.Faction} ({persona}, S{lastEvt.Season} R{lastEvt.RequestIndex}) · {lastEvt.PlainActionOrSummary()}";
+                ? $"Last applied #{lastEvt.TotalRequestsIndex} · {lastEvt.Faction} (S{lastEvt.Season}) — opponent turn"
+                : $"Last applied #{lastEvt.TotalRequestsIndex} · {lastEvt.Faction} ({persona}, S{lastEvt.Season} R{lastEvt.RequestIndex}) · {lastEvt.PlainActionOrSummary()}";
             string outcome = DemoDisclosurePolicy.ResolveCardOutcome(
                 maskForeign, lastEvt.ResultOk, lastEvt.OutcomeLabel, out bool displayOk);
             string explanation = maskForeign
                 ? DemoDisclosurePolicy.HiddenOpponentExplanation
                 : (lastEvt.HasRecordedExplanation ? lastEvt.ExplanationOrNone() : DemoDisclosurePolicy.NoExplanationRecorded);
             string consequence = lastEvt.ConsequenceForPerspective(_demoPerspectiveSeat);
+            string recContext = maskForeign
+                ? "Hidden in locked seat view (opponent observation & prompt trim hidden)."
+                : (!string.IsNullOrEmpty(lastEvt.RecordedContextSummary)
+                    ? lastEvt.RecordedContextSummary
+                    : "Recorded observation summary unavailable.");
 
             DrawActionExplanationCard(x, y, width, height,
-                header, outcome, displayOk, explanation, consequence, upNext);
+                header, outcome, displayOk, explanation, consequence, upNext, recContext);
         }
 
         void DrawReplayPips(float x, float y, float width, int currentSeason, int totalSeasons)

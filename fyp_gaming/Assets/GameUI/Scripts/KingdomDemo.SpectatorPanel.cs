@@ -16,6 +16,8 @@ namespace LuanShi
         static Rect SpectatorPanelArea()
             => new Rect(SidePanelX, SidePanelY, SidePanelWidth, SpectatorPanelHeight);
 
+        private string _spectatorSubTab = "story";
+
         void DrawSpectatorPanel()
         {
             Rect area = SpectatorPanelArea();
@@ -28,11 +30,16 @@ namespace LuanShi
             float y = area.y + 8f;
 
             string title = agentFakeMode ? "LIVE SPECTATOR (FAKE)" : "LIVE SPECTATOR";
-            GUI.Label(new Rect(x, y, width - 84f, 20f),
-                EllipsizeToWidth(uiPanelTitle, title, width - 84f), uiPanelTitle);
-            if (GUI.Button(new Rect(x + width - 80f, y, 80f, 20f),
-                _spectatorShowEvidence ? "Story view" : "Evidence", uiButton))
-                _spectatorShowEvidence = !_spectatorShowEvidence;
+            GUI.Label(new Rect(x, y, width - 168f, 20f),
+                EllipsizeToWidth(uiPanelTitle, title, width - 168f), uiPanelTitle);
+            GUIStyle cAct = CompactButtonStyle(uiTabActive);
+            GUIStyle cIdle = CompactButtonStyle(uiButton);
+            if (GUI.Button(new Rect(x + width - 164f, y, 52f, 20f), "Story", _spectatorSubTab == "story" ? cAct : cIdle))
+            { _spectatorSubTab = "story"; _spectatorShowEvidence = false; }
+            if (GUI.Button(new Rect(x + width - 108f, y, 50f, 20f), "Notes", _spectatorSubTab == "notes" ? cAct : cIdle))
+            { _spectatorSubTab = "notes"; _spectatorShowEvidence = false; }
+            if (GUI.Button(new Rect(x + width - 54f, y, 54f, 20f), "Evid.", _spectatorSubTab == "evidence" || _spectatorShowEvidence ? cAct : cIdle))
+            { _spectatorSubTab = "evidence"; _spectatorShowEvidence = true; }
             y += 22f;
 
             if (session == null)
@@ -66,9 +73,15 @@ namespace LuanShi
             float bodyBottom = area.y + SpectatorControlsRowY - 6f;
             float bodyH = Mathf.Max(80f, bodyBottom - y);
 
-            if (_spectatorShowEvidence)
+            if (_spectatorShowEvidence || _spectatorSubTab == "evidence")
             {
                 DrawSpectatorEvidence(x, y, width, bodyH, session);
+                DrawSpectatorControls(area, session);
+                return;
+            }
+            if (_spectatorSubTab == "notes")
+            {
+                DrawSpectatorNotes(x, y, width, bodyH, session);
                 DrawSpectatorControls(area, session);
                 return;
             }
@@ -80,7 +93,7 @@ namespace LuanShi
         void DrawSpectatorStoryView(float x, float y, float width, float bodyH, SpectatorSession session)
         {
             SpectatorActionEntry latest = session.LatestActionEntry;
-            float cardH = Mathf.Min(122f, Mathf.Max(88f, bodyH * 0.56f));
+            float cardH = Mathf.Min(165f, Mathf.Max(105f, bodyH * 0.56f));
 
             if (latest == null)
             {
@@ -110,8 +123,14 @@ namespace LuanShi
                 string consequence = maskForeign
                     ? latest.ConsequenceForPerspective(_demoPerspectiveSeat)
                     : latest.ConsequenceForPerspective(null);
+                string recContext = maskForeign
+                    ? "Hidden in locked seat view (opponent observation & prompt trim hidden)."
+                    : (!string.IsNullOrEmpty(latest.RecordedContextSummary) ? latest.RecordedContextSummary : null);
+                string nextHint = !string.IsNullOrEmpty(session.ActiveFactionName)
+                    ? $"Active/next seat: {session.ActiveFactionName} (S{session.CurrentSeason}) · Viewing {ViewedFactionNameFromObservation()}"
+                    : null;
                 DrawActionExplanationCard(x, y, width, cardH,
-                    header, outcome, displayOk, explanation, consequence, null);
+                    header, outcome, displayOk, explanation, consequence, nextHint, recContext);
             }
             y += cardH + 4f;
 

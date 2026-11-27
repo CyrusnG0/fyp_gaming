@@ -22,6 +22,10 @@ namespace LuanShi.Engine
             return options;
         }
 
+        private string _pendingStepInquiryQuery;
+        private string _pendingStepInquiryPreview;
+        private string _pendingStepNoteText;
+
         /// <summary>
         /// Executes exactly one already-validated read-only inquiry. A fresh seat-filtered
         /// observation is fetched for this inquiry, so the tool never reads a stale snapshot and
@@ -29,17 +33,23 @@ namespace LuanShi.Engine
         /// </summary>
         private void HandleDeliberationInquiry(InFlight flight, LlmResponse response)
         {
+            LastSummary = null;
+            LastWrittenSummary = null;
+            LastWrittenReason = null;
+            LastCommandJson = null;
             InvestigationRequestOptions options = BuildInquiryOptions();
             InvestigationRequestParseResult parsed =
                 InvestigationRequestParser.Parse(response.Text, options);
             if (!parsed.Ok)
             {
+                _pendingStepInquiryQuery = DemoInspectionExtractor.ExtractInquiryQuerySummary(response?.Text, null);
                 SetDeliberationEvent("inquiry", null, "invalid:" + parsed.ErrorCode, 0, null, flight);
                 FailInquiry(flight, response, parsed.ErrorCode, parsed.Error, null);
                 return;
             }
 
             InvestigationRequest request = parsed.Request;
+            _pendingStepInquiryQuery = DemoInspectionExtractor.ExtractInquiryQuerySummary(response?.Text, request.ToolName);
             AddActivity("inquiry", "Inquiry requested: " + request.ToolName + ".");
             var execTimer = Stopwatch.StartNew();
 
@@ -122,6 +132,7 @@ namespace LuanShi.Engine
                 new DeliberationSettlement { ElapsedMillis = 0, Failed = technicalFailure });
 
             _pendingInquiryResult = resultJson;
+            _pendingStepInquiryPreview = Limit(Redact(resultJson), 400);
             RetainInquiryResult(resultJson);
             LogInquiryResult(request.ToolName, resultJson);
             InquiriesThisTurn++;
@@ -181,6 +192,10 @@ namespace LuanShi.Engine
         /// </summary>
         private void HandleDeliberationNote(InFlight flight, LlmResponse response)
         {
+            LastSummary = null;
+            LastWrittenSummary = null;
+            LastWrittenReason = null;
+            LastCommandJson = null;
             string text = null;
             string error = null;
             if (!(StrictJson.TryParse(response.Text, out JsonNode root, out _) && root is JsonObject obj)
@@ -198,6 +213,8 @@ namespace LuanShi.Engine
             {
                 // TryNormalize supplies a stable error code.
             }
+
+            _pendingStepNoteText = text != null ? Limit(Redact(text), 400) : null;
 
             if (error != null)
             {

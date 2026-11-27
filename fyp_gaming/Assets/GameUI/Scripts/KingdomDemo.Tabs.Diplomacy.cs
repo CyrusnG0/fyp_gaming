@@ -20,9 +20,32 @@ namespace LuanShi
 
             float y = p.y + 52;
             y += WrappedLabel(wrap,
-                $"Diplomacy ({myName})  Orders {myOrders}/{BalanceConfig.CommandPointsPerSeason}  Prestige {myPrestige}" +
-                $"  Treaties {(obs != null ? obs.Treaties.Count : 0)}" +
-                $"  Pending proposals {(obs != null ? obs.Proposals.Count : 0)}", p.x + 20, y, 760, 22) + 4;
+                $"Diplomacy ({myName}'s observation — strict seat view)  Orders {myOrders}/{BalanceConfig.CommandPointsPerSeason}  Prestige {myPrestige}" +
+                $"  Active treaties {(obs != null ? obs.Treaties.Count : 0)}" +
+                $"  Proposals {(obs != null ? obs.Proposals.Count : 0)}", p.x + 20, y, 760, 22) + 4;
+
+            string overviewText = DemoInspectionFormatter.FormatDiplomacySummarySections(
+                obs, currentSeat, engine != null && engine.State != null ? engine.State.Season : 1, SeatShort);
+            y += WrappedLabel(uiMonoWrap, overviewText, p.x + 24, y, 744, 48) + 8;
+
+            if (uiInputLocked)
+            {
+                y += WrappedLabel(wrap, "Faction relations (read-only during replay/spectator):", p.x + 20, y, 760, 20) + 2;
+                if (obs != null)
+                {
+                    foreach (var other in obs.Factions)
+                    {
+                        if (other == null || other.SeatId == currentSeat) continue;
+                        var relation = obs.Relation(other.SeatId);
+                        int myTrust = relation != null ? relation.MyTrust : 0;
+                        int theirTrust = relation != null ? relation.TheirTrust : 0;
+                        y += WrappedLabel(wrap,
+                            $"{other.Name}  Trust me->them {myTrust} / them->me {theirTrust}  Prestige {other.Prestige}  {StatusLine(other.SeatId)}",
+                            p.x + 36, y, 744, 20) + 4;
+                    }
+                }
+                return y;
+            }
 
             // Envoy message: type here, then press Send message on a faction row to submit it.
             GUI.Label(new Rect(p.x + 36, y, 120, 22), "Envoy message", body);

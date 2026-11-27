@@ -493,9 +493,11 @@ namespace LuanShi.Engine
                         rec.RecordedExplanation = rec.RecordedSummary ?? rec.RecordedReason;
                         rec.ReasoningTokensReported = GetNullableInt(obj, "reasoning_tokens");
                     }
+                    PopulateStepContextMetadata(rec);
                     list.Add(rec);
                 }
             }
+            LinkSubsequentPromptContext(list);
             return list;
         }
 

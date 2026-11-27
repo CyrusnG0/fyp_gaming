@@ -64,6 +64,9 @@ namespace LuanShi.Engine
             _acceptedActionsThisTurn = 0;
             _retainedInquiryResults.Clear();
             _strategicNote = null;
+            _pendingStepInquiryQuery = null;
+            _pendingStepInquiryPreview = null;
+            _pendingStepNoteText = null;
         }
 
         /// <summary>

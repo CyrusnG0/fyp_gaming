@@ -90,15 +90,15 @@ namespace LuanShi
                 }
                 string status = _replayPresetStatus.TryGetValue(preset.RunId, out string st) ? st : "not checked";
                 GUI.Label(new Rect(width * 0.45f + 6f, rowY + 2f, width * 0.55f - 24f, 18f),
-                    status + "  |  " + preset.RunId, uiSmall);
+                    EllipsizeToWidth(uiSmall, status + "  |  " + preset.RunId, width * 0.55f - 24f), uiSmall);
                 if (!string.IsNullOrEmpty(preset.Note))
-                    GUI.Label(new Rect(0, rowY + 23f, width - 18f, 22f), preset.Note, uiHint);
+                    GUI.Label(new Rect(0, rowY + 23f, width - 18f, 22f), EllipsizeToWidth(uiMonoTiny, preset.Note, width - 18f), uiMonoTiny);
             }
             GUI.EndScrollView();
             y += listHeight + 4f;
 
             if (!string.IsNullOrEmpty(_replayPresets.Message))
-                GUI.Label(new Rect(x, y, width, 30f), _replayPresets.Message, uiHint);
+                GUI.Label(new Rect(x, y, width, 30f), _replayPresets.Message, uiMonoTiny);
             if (_replaySession != null && GUI.Button(new Rect(x + width - 80f, area.yMax - 30f, 80f, 22f), "Close", uiButton))
                 _replayChooserOpen = false;   // stays paused: see ToggleReplayChooser
         }

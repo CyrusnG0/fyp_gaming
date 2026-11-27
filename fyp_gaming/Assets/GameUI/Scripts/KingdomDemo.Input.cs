@@ -21,9 +21,32 @@ namespace LuanShi
             if (!ready || reportShowing || battleResultShowing || handoverShowing || reclaimBriefingShowing || activeTab != "map") return;
             if (PointerOverUI(e.mousePosition)) return;
 
-            // While a controller owns the turn, map input is inert as a whole. Selection is intentionally
-            // disabled too, so no stale march target can be clicked while the engine's turn gate is held.
-            if (uiInputLocked) { e.Use(); return; }
+            // While a controller owns the turn, gameplay orders remain disabled. In Replay/Spectator
+            // modes, clicking visible cities/armies opens a strictly read-only inspection card from obs.
+            if (uiInputLocked)
+            {
+                if (IsReadOnlyMapInspection)
+                {
+                    if (e.button == 1)
+                    {
+                        ClearReadOnlyInspectionSelection();
+                        e.Use();
+                        return;
+                    }
+                    if (e.button == 0)
+                    {
+                        var camLock = Camera.main;
+                        var nodeLock = camLock != null
+                            ? ResolveClickedNode(camLock.ScreenPointToRay(Input.mousePosition))
+                            : null;
+                        HandleReadOnlyMapClick(nodeLock);
+                        e.Use();
+                        return;
+                    }
+                }
+                e.Use();
+                return;
+            }
 
             if (e.button == 1) { ClearArmyMoveTargets(); selCity = null; selArmy = null; e.Use(); return; }
             if (e.button != 0) return;

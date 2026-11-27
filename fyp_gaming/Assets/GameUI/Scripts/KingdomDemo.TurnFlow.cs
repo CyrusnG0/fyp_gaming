@@ -333,6 +333,7 @@ namespace LuanShi
             // selection the fog has taken away.
             if (selCity != null) selCity = obs != null ? obs.FindCity(selCity.Id) : null;
             if (selArmy != null) selArmy = obs != null ? obs.FindArmy(selArmy.Id) : null;
+            RefreshReadOnlySelection();
             ApplyFog();
             RefreshFogOverlays();
         }

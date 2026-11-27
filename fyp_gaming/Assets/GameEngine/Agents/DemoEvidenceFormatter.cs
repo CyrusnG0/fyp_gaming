@@ -72,6 +72,15 @@ namespace LuanShi.Engine
         public int? OutputTokens;
         public int? ReasoningTokens;
         public int? LatencyMs;
+        public string InquiryQuerySummary;
+        public string LinkedInquiryResultText;
+        public bool LinkedInquiryDeliveredToNextPrompt;
+        public int? LinkedNextRequestNumber;
+        public bool IsStrategicNote;
+        public bool NoteSavedOk;
+        public string RecordedNoteText;
+        public bool LinkedNoteInNextPrompt;
+        public bool LinkedNoteTrimmedInNextPrompt;
     }
 
     /// <summary>
@@ -214,6 +223,8 @@ namespace LuanShi.Engine
             sb.AppendLine("[6. ENGINE RESULT & ATTRIBUTION]");
             sb.AppendLine($"Controller: {input.ControllerType ?? "unspecified (verified LLM-only)"} | Outcome: {OrUnavailable(input.OutcomeLabel)}");
             sb.AppendLine($"Command JSON: {CleanCommandText(input.CommandJson)}");
+            string inqNote = DemoInspectionFormatter.FormatEvidenceInquiryAndNoteBlock(input);
+            if (!string.IsNullOrEmpty(inqNote)) sb.AppendLine(inqNote);
             if (!string.IsNullOrEmpty(input.ResultError))
                 sb.AppendLine($"Error: {input.ResultError}");
             sb.AppendLine();

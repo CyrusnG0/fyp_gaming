@@ -84,11 +84,16 @@ namespace LuanShi
             {
                 if (!reportShowing && !reclaimBriefingShowing)
                 {
-                    if (replayMode) DrawReplayPanel();
+                    if (replayMode)
+                    {
+                        DrawReplayPanel();
+                        DrawReadOnlySelectionPanels();
+                    }
                     else if (spectatorMode)
                     {
-                        // No order panels: the spectator cannot select or command a seat.
+                        // Read-only selection inspection; the spectator cannot issue orders.
                         DrawSpectatorPanel();
+                        DrawReadOnlySelectionPanels();
                     }
                     else
                     {

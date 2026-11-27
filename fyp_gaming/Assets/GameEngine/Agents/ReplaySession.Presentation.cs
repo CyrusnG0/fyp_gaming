@@ -157,15 +157,22 @@ namespace LuanShi.Engine
         private string FormatOutcomeLabel(bool isInquiry, bool isNote, bool isEndTurn,
             ReplayRequestRecord req, bool replayedParseOk, bool replayedOk, string replayedError)
         {
-            if (isInquiry) return $"Consulted {req.InquiryTool}";
-            if (isNote) return "Saved private strategic note";
+            if (isInquiry)
+            {
+                if (!string.IsNullOrEmpty(req.ResultError))
+                    return $"Read-only inquiry error ({req.ResultError}; 0 CP)";
+                return req.InquiryResultChars.HasValue
+                    ? $"Read-only inquiry answered ({req.InquiryResultChars.Value} chars; 0 CP)"
+                    : "Read-only inquiry recorded (result size unavailable)";
+            }
+            if (isNote) return "Saved private strategic note (untrusted model data; 0 CP)";
             if (isEndTurn) return "Turn ended by model";
             if (req.IsProviderFailure)
                 return $"Provider failure ({req.ErrorKind})";
             if (req.IsEmptyResponse)
                 return "Empty model response";
             if (!replayedParseOk)
-                return "Invalid model reply";
+                return req.IsStrategicNote ? $"Invalid strategic note ({req.ResultError ?? "rejected"})" : "Invalid model reply";
             if (!req.ResultRecorded)
                 return "Outcome unrecorded";
             return replayedOk
@@ -176,12 +183,45 @@ namespace LuanShi.Engine
         private string FormatPlainRequestAction(bool isInquiry, bool isNote, bool isEndTurn,
             ReplayRequestRecord req, ActionCommand parsedCmd, bool replayedParseOk, string fallbackSummary)
         {
-            if (isInquiry) return $"Consulted {req.InquiryTool}";
-            if (isNote) return "Recorded private strategic note";
+            if (isInquiry)
+            {
+                string qLbl = !string.IsNullOrEmpty(req.InquiryQuerySummary) ? req.InquiryQuerySummary : req.InquiryTool;
+                return $"Read-only inquiry (not an order): Consulted {qLbl}";
+            }
+            if (isNote)
+                return $"Saved private strategic note ({req.RecordedNoteText?.Length ?? 0} chars)";
             if (isEndTurn) return "Ended turn voluntarily";
             if (req.IsProviderFailure || req.IsEmptyResponse || !replayedParseOk || parsedCmd == null)
-                return !string.IsNullOrEmpty(fallbackSummary) ? fallbackSummary : DescribeRequestAction(req);
+                return req.IsStrategicNote ? "Invalid strategic note" : (!string.IsNullOrEmpty(fallbackSummary) ? fallbackSummary : DescribeRequestAction(req));
             return DemoActionDescriber.DescribePlain(parsedCmd, ResolveSeatName, ResolveCityName, ResolveArmyName);
+        }
+
+        private string BuildStepSpecificConsequence(bool isInquiry, bool isNote, ReplayRequestRecord req)
+        {
+            if (isInquiry)
+            {
+                if (req.LinkedInquiryDeliveredToNextPrompt && !string.IsNullOrEmpty(req.LinkedInquiryResultText))
+                {
+                    string sum = DemoInspectionExtractor.SummarizeInquiryResultJson(req.LinkedInquiryResultText);
+                    return $"No game-state change (read-only inquiry). Linked next request (#{req.LinkedNextRequestNumber}) prompt carried result: {sum} (delivery established; model use not proven).";
+                }
+                if (!string.IsNullOrEmpty(req.ResultError))
+                    return $"No game-state change (read-only inquiry returned '{req.ResultError}').";
+                if (req.InquiryResultChars.HasValue)
+                    return $"No game-state change (read-only inquiry; {req.InquiryResultChars.Value} chars recorded; prompt delivery not established in artifact).";
+                return "No game-state change (read-only inquiry; tool result unavailable).";
+            }
+            if (isNote)
+            {
+                string text = !string.IsNullOrEmpty(req.RecordedNoteText) ? $"Note: \"{req.RecordedNoteText}\"" : "Note text unavailable in record.";
+                string link = req.LinkedNoteTrimmedInNextPrompt && req.LinkedNextRequestNumber.HasValue
+                    ? $" (dropped by prompt assembly trim on #{req.LinkedNextRequestNumber.Value})"
+                    : (req.LinkedNoteInNextPrompt && req.LinkedNextRequestNumber.HasValue
+                        ? $" (carried into request #{req.LinkedNextRequestNumber.Value} prompt)"
+                        : "");
+                return $"No game-state change (private note). {text}{link}";
+            }
+            return null;
         }
 
         private void PopulateStepConsequences(
@@ -200,12 +240,18 @@ namespace LuanShi.Engine
             afterBySeat.TryGetValue(req.SeatId, out Observation actorAfter);
             List<EventView> actorNewEvents = DemoActionDescriber.NewEventsSince(actorBefore, actorAfter);
 
-            evt.ConsequencesSummary = DemoActionDescriber.BuildConsequences(
-                parsedCmd, isEndTurn, isInquiryOrNote, replayedParseOk, replayedOk,
-                req.ResultRecorded, replayedError, req.SeatId,
-                actorBefore, actorAfter, actorNewEvents, actorNewEvents, true,
-                ResolveSeatName, ResolveCityName, ResolveArmyName,
-                req.IsProviderFailure, req.IsEmptyResponse);
+            bool isInquiry = !string.IsNullOrEmpty(req.InquiryTool);
+            bool isNote = !isInquiry && IsDeliberationNoteRecord(req);
+            string specific = BuildStepSpecificConsequence(isInquiry, isNote, req);
+
+            evt.ConsequencesSummary = !string.IsNullOrEmpty(specific)
+                ? specific
+                : DemoActionDescriber.BuildConsequences(
+                    parsedCmd, isEndTurn, isInquiryOrNote, replayedParseOk, replayedOk,
+                    req.ResultRecorded, replayedError, req.SeatId,
+                    actorBefore, actorAfter, actorNewEvents, actorNewEvents, true,
+                    ResolveSeatName, ResolveCityName, ResolveArmyName,
+                    req.IsProviderFailure, req.IsEmptyResponse);
 
             var perSeat = new Dictionary<string, string>(StringComparer.Ordinal);
             if (_engine?.State?.Factions != null)
