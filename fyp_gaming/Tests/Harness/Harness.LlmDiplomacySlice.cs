@@ -456,7 +456,7 @@ internal static partial class Harness
         var nearMisses = new[]
         {
             null, "", PromptBuilder.PromptVersion, "diplomacy",
-            "demo-slice-9-diplomacy-2", "demo-slice-9-diplomacy-1x",
+            "demo-slice-9-diplomacy-3", "demo-slice-9-diplomacy-2x",
             PromptBuilder.PromptVersion + "+diplomacy2", PromptBuilder.PromptVersion + "+diplomacy+x",
             "+diplomacy", PromptBuilder.PromptVersion + "+Diplomacy",
         };

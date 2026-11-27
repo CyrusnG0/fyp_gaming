@@ -137,6 +137,7 @@ internal static partial class Harness
         public string Method;
         public string Path;
         public string Authorization;
+        public string HeaderNames;
         public string Body;
     }
 
@@ -185,6 +186,7 @@ internal static partial class Harness
                     Method = context.Request.HttpMethod,
                     Path = context.Request.Url.AbsolutePath,
                     Authorization = context.Request.Headers["Authorization"],
+                    HeaderNames = string.Join(",", context.Request.Headers.AllKeys),
                     Body = body,
                 };
 

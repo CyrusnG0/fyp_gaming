@@ -40,6 +40,11 @@ namespace LuanShi.Engine
             var clock = Stopwatch.StartNew();
             if (req == null)
                 return LlmResponse.Failure(LlmErrorKind.Network, "missing request");
+            // An unsupported or unknown reasoning_effort fails before any I/O: nothing is sent, nothing
+            // is substituted, and the code names the problem without echoing the configured text.
+            string effortError = _config.ReasoningEffortError;
+            if (effortError != null)
+                return LlmResponse.Failure(LlmErrorKind.Malformed, "invalid configuration: " + effortError);
             if (string.IsNullOrEmpty(_apiKey))
                 return LlmResponse.Failure(LlmErrorKind.Auth, "api key is not configured");
 
@@ -129,6 +134,11 @@ namespace LuanShi.Engine
             sb.Append(']');
             sb.Append(",\"temperature\":0.2");
             sb.Append(",\"max_tokens\":").Append(MiniJson.Num(maxTokens));
+            // Absent unless explicitly configured and valid for the provider, so the default request
+            // bytes are unchanged.
+            string effort = _config.EffectiveReasoningEffort;
+            if (effort.Length > 0)
+                sb.Append(",\"reasoning_effort\":").Append(MiniJson.Str(effort));
             sb.Append(",\"stream\":false");
             if (_config.JsonMode)
                 sb.Append(",\"response_format\":{\"type\":\"json_object\"}");

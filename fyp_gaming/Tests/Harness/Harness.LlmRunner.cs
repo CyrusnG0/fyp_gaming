@@ -20,6 +20,9 @@ internal static partial class Harness
         RunLlmHistoryBound();
         RunLlmRecorder();
         RunLlmRunnerHttp();
+        RunLlmReasoningEffort();
+        RunLlmDiplomacyNote();
+        RunLlmMarchOptions();
         RunLlmPromptSafety();
         RunLlmProviderLenient();
         RunLlmLiveSmokeOffline();

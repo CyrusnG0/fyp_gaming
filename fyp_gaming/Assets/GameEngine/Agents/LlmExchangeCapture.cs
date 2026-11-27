@@ -93,7 +93,8 @@ namespace LuanShi.Engine
                     Num("max_output_tokens", request.MaxOutputTokens),
                     Num("timeout_ms", request.TimeoutMs),
                     Bool("json_mode", _config.JsonMode),
-                }) + "}");
+                }) + (_config.EffectiveReasoningEffort.Length > 0
+                    ? "," + Str("reasoning_effort", _config.EffectiveReasoningEffort) : "") + "}");
                 if (spatialTruncation != null)
                     parts.Add("\"spatial_truncation\":" + spatialTruncation.ToJson());
                 sink.RecordExchange(_runId, "{" + string.Join(",", parts) + "}");

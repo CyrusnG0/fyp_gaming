@@ -365,6 +365,10 @@ namespace LuanShi.Engine
                 parts.Add(Num("seed", _seed));
                 parts.Add(Str("provider", _transport.Provider));
                 parts.Add(Str("model", _transport.Model));
+                // Only when set, so an unset run keeps byte-identical records.
+                string effectiveEffort = _config.EffectiveReasoningEffort;
+                if (effectiveEffort.Length > 0) parts.Add(Str("reasoning_effort", effectiveEffort));
+                if (_config.DiversifiedMarchOptions) parts.Add(Str("march_options", "diversified"));
                 // The version/hash actually sent for this request (a non-planning host stays on
                 // demo-slice-3 even while the default planning prompt is demo-slice-4).
                 parts.Add(Str("prompt_version", flight.PromptVersion ?? PromptBuilder.ActivePromptVersion));
