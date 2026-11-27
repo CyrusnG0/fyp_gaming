@@ -79,6 +79,7 @@ namespace LuanShi.Engine
             {
                 bool spatialOn = spatialOptions != null && spatialOptions.IsEnabled;
                 return _session.Runner.RequireVisibleMarchRoutes || spatialOn
+                    || _session.Runner.DiversifiedMarchOptions
                     ? MovementPlanner.BuildDiversified(_engine, _seatId,
                         MovementPlanner.DefaultMaxOptionsPerArmy, null, spatialOptions)
                     : MovementPlanner.Build(_engine, _seatId);

@@ -29,6 +29,16 @@ namespace LuanShi.Engine
         public string ReasoningEffort = "";
 
         /// <summary>
+        /// Opt-in, default OFF. When true the advertised MOVEMENT OPTIONS use the diversified selection
+        /// (captures first, then cells spread across directions and path costs) instead of the cheapest
+        /// cells first, even with spatial context and visible-route enforcement off. The set of legal
+        /// marches and the engine's rules are unchanged; only which of the legal cells are listed
+        /// changes. With visible routes enforced, listed cells also require a route through seen terrain.
+        /// Recorded in the redacted config and every run record when set.
+        /// </summary>
+        public bool DiversifiedMarchOptions;
+
+        /// <summary>
         /// Demo-scope opt-in, default OFF. When true, a model reply shaped as an investigation
         /// request may run the read-only manual_lookup tool and its bounded result is added to the
         /// next prompt. When false, the runner, prompt text and legacy action-only path are
@@ -207,7 +217,8 @@ namespace LuanShi.Engine
         /// File first, then environment override. Recognised snake_case keys are provider, base_url,
         /// model, api_key, api_key_env, json_mode, max_requests_per_turn, max_actions_per_turn,
         /// max_invalid_per_turn, max_turn_seconds, request_timeout_ms, max_output_tokens,
-        /// max_total_requests, usd_per_mtok_in, usd_per_mtok_out, max_usd, reasoning_effort, enable_manual_lookup,
+        /// max_total_requests, usd_per_mtok_in, usd_per_mtok_out, max_usd, reasoning_effort,
+        /// diversified_march_options, enable_manual_lookup,
         /// enable_personas, enable_attack, enable_research, enable_garrison_conversion,
         /// enable_diplomacy, personas, and the
         /// deliberation-only keys
@@ -260,6 +271,7 @@ namespace LuanShi.Engine
             sb.Append("; request_timeout_ms=").Append(RequestTimeoutMs.ToString(CultureInfo.InvariantCulture));
             sb.Append("; max_output_tokens=").Append(MaxOutputTokens.ToString(CultureInfo.InvariantCulture));
             // Written only when set, so a default configuration keeps its exact historical text.
+            if (DiversifiedMarchOptions) sb.Append("; march_options=diversified");
             if (!string.IsNullOrEmpty(ReasoningEffort))
                 sb.Append("; reasoning_effort=")
                   .Append(ReasoningEffortError == null ? ReasoningEffort : "invalid");
@@ -318,6 +330,8 @@ namespace LuanShi.Engine
                     case "max_actions_per_turn": MaxActionsPerTurn = Int(field.Value, MaxActionsPerTurn); break;
                     case "max_invalid_per_turn": MaxInvalidPerTurn = Int(field.Value, MaxInvalidPerTurn); break;
                     case "max_turn_seconds": MaxTurnSeconds = Int(field.Value, MaxTurnSeconds); break;
+                    case "diversified_march_options":
+                        DiversifiedMarchOptions = Bool(field.Value, DiversifiedMarchOptions); break;
                     case "reasoning_effort":
                         // A non-string value is kept as a marker so validation refuses it explicitly.
                         ReasoningEffort = field.Value is JsonString effort

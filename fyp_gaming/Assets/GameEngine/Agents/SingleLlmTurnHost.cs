@@ -53,7 +53,8 @@ namespace LuanShi.Engine
         public MovementView PlanMovement(SpatialContextOptions spatialOptions)
         {
             bool spatialOn = spatialOptions != null && spatialOptions.IsEnabled;
-            return (_config != null && _config.EffectiveVisibleMarchRoutes) || spatialOn
+            bool diversified = _config != null && _config.DiversifiedMarchOptions;
+            return (_config != null && _config.EffectiveVisibleMarchRoutes) || spatialOn || diversified
                 ? MovementPlanner.BuildDiversified(_engine, _seatId,
                     MovementPlanner.DefaultMaxOptionsPerArmy, null, spatialOptions)
                 : MovementPlanner.Build(_engine, _seatId);

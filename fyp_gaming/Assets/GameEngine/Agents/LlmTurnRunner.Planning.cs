@@ -13,6 +13,7 @@ namespace LuanShi.Engine
         private IPlanningHost PlanningHost => _host as IPlanningHost;
         internal bool RequireVisibleMarchRoutes => _config.EffectiveVisibleMarchRoutes;
         internal SpatialContextOptions SpatialOptions => _config?.SpatialContext;
+        internal bool DiversifiedMarchOptions => _config != null && _config.DiversifiedMarchOptions;
         private bool HasPlanningHost => _host is IPlanningHost;
 
         /// <summary>
