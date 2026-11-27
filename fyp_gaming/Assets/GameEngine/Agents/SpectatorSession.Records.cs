@@ -103,4 +103,41 @@ namespace LuanShi.Engine
             return !string.IsNullOrEmpty(ConsequencesSummary) ? ConsequencesSummary : "Delta unavailable.";
         }
     }
+
+    /// <summary>Observer-only snapshot of a completed runner request step for live spectator cards.</summary>
+    internal sealed class LlmRunnerStepEvent
+    {
+        public int Season;
+        public int RequestIndex;
+        public string SeatId;
+        public string FactionName;
+        public string PersonaId;
+        public string PromptVersion;
+        public string ObservationHash;
+        public int? ObservationJsonChars;
+        public string SystemPrompt;
+        public string UserPrompt;
+        public string PromptExcerpt;
+        public string ResponseText;
+        public string ContextReportJson;
+        public string SpatialTruncationJson;
+        public bool ParseOk;
+        public string CommandJson;
+        public bool? ResultOk;
+        public string ResultError;
+        public string InquiryTool;
+        public int? InquiryResultChars;
+        public bool IsStrategicNote;
+        public bool IsEndTurn;
+        public bool IsProviderFailure;
+        public bool IsCancelled;
+        public bool IsEmptyResponse;
+        public string ErrorKind;
+        public string WrittenSummary;
+        public string WrittenReason;
+        public int? InputTokens;
+        public int? OutputTokens;
+        public int? ReasoningTokens;
+        public int? LatencyMs;
+    }
 }

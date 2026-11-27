@@ -160,7 +160,7 @@ namespace LuanShi
 
         void DrawSpectatorRecentFeed(float x, float y, float width, float height, SpectatorSession session)
         {
-            GUI.Label(new Rect(x, y, width, 14f), "Recent actions", uiSmall);
+            GUI.Label(new Rect(x, y, width, 14f), "Recent steps (actions, inquiries, notes & replies)", uiSmall);
             y += 14f;
             var feed = session.ActionFeed;
             int maxLines = Mathf.Min(3, Mathf.Max(0, Mathf.FloorToInt((height - 14f) / 14f)));

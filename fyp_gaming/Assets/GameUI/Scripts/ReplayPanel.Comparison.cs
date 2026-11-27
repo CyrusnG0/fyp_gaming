@@ -33,50 +33,63 @@ namespace LuanShi
             float innerW = width - 20f;
 
             // Computed Status for Current Replay
-            bool exactPass = rpt.RawExactMatch;
-            Color headerBg = exactPass ? new Color(0.15f, 0.25f, 0.15f, 0.8f) : new Color(0.25f, 0.18f, 0.15f, 0.8f);
+            bool cleanPass = rpt.FullyVerifiedPass;
+            bool stoppedEarly = rpt.IsIncompleteRun || (_replaySession != null && _replaySession.StoppedEarlyInRecording);
+            Color headerBg = cleanPass ? new Color(0.15f, 0.25f, 0.15f, 0.8f) : new Color(0.25f, 0.18f, 0.15f, 0.8f);
             DrawSolidColor(new Rect(0, rowY, innerW, 16f), headerBg);
             GUI.Label(new Rect(4f, rowY, innerW - 8f, 16f), "[CURRENT REPLAY COMPUTED STATUS]", uiPanelTitle);
             rowY += 18f;
 
-            string statusStr = exactPass
-                ? "Status: PASS (all observation hashes and scoreboards match recorded summary)"
-                : "Status: FAIL (raw mismatches reported honestly; not smoothed over)";
-            GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), statusStr, exactPass ? uiSmall : uiReason);
+            string statusStr = "Status: " + DemoEvidenceFormatter.FormatVerificationHeadline(rpt, stoppedEarly);
+            GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), statusStr, cleanPass ? uiSmall : uiReason);
+            rowY += 15f;
+            GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f),
+                $"Snapshot integrity: {rpt.SnapshotIntegrityStatus ?? "unavailable"}",
+                rpt.SnapshotIntegrityVerified ? uiSmall : uiReason);
             rowY += 15f;
             GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Observation Hashes: {rpt.ObservationHashesMatched}/{rpt.TotalRequests} matched ({rpt.ObservationHashMismatches} mismatches)", uiSmall);
             rowY += 15f;
-
-            bool maskWei = IsForeignSeatHiddenInView("seat-0");
-            bool maskShu = IsForeignSeatHiddenInView("seat-1");
-
-            if (maskWei)
-                GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), "Wei Final: hidden in locked seat view (fog)", uiSmall);
-            else
-            {
-                string weiG = DemoEvidenceFormatter.FormatDiffField(rpt.WeiFinalGold, rpt.WeiExpectedGold, rpt.WeiExpectedScore, "gold");
-                string weiF = DemoEvidenceFormatter.FormatDiffField(rpt.WeiFinalFood, rpt.WeiExpectedFood, rpt.WeiExpectedScore, "food");
-                string weiP = DemoEvidenceFormatter.FormatDiffField(rpt.WeiFinalPop, rpt.WeiExpectedPop, rpt.WeiExpectedScore, "population");
-                string weiGar = DemoEvidenceFormatter.FormatDiffField(rpt.WeiFinalGarrison, rpt.WeiExpectedGarrison, rpt.WeiExpectedScore, "garrison");
-                GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Wei Final: Gold {weiG}, Food {weiF}, Pop {weiP}, Gar {weiGar}", uiSmall);
-            }
+            GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Action-Outcome Mismatches: {rpt.ActionOutcomeMismatches}", rpt.ActionOutcomeMismatches == 0 ? uiSmall : uiReason);
             rowY += 15f;
 
-            if (maskShu)
-                GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), "Shu Final: hidden in locked seat view (fog)", uiSmall);
+            bool anyMaskedSeat = false;
+            var seatRows = rpt.SeatScores;
+            if (seatRows != null && seatRows.Count > 0)
+            {
+                for (int si = 0; si < seatRows.Count; si++)
+                {
+                    ReplaySeatComparisonScore ss = seatRows[si];
+                    if (ss == null) continue;
+                    string label = string.IsNullOrEmpty(ss.Faction) ? (ss.SeatId ?? $"seat-{si}") : ss.Faction;
+                    if (IsForeignSeatHiddenInView(ss.SeatId))
+                    {
+                        anyMaskedSeat = true;
+                        GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"{label} Final: hidden in locked seat view (fog)", uiSmall);
+                    }
+                    else if (ss.ActualScore != null)
+                    {
+                        string g = DemoEvidenceFormatter.FormatDiffField(ss.ActualScore.Gold, ss.ExpectedScore?.Gold ?? 0, ss.ExpectedScore, "gold");
+                        string f = DemoEvidenceFormatter.FormatDiffField(ss.ActualScore.Food, ss.ExpectedScore?.Food ?? 0, ss.ExpectedScore, "food");
+                        string p = DemoEvidenceFormatter.FormatDiffField(ss.ActualScore.Population, ss.ExpectedScore?.Population ?? 0, ss.ExpectedScore, "population");
+                        string gar = DemoEvidenceFormatter.FormatDiffField(ss.ActualScore.Garrison, ss.ExpectedScore?.Garrison ?? 0, ss.ExpectedScore, "garrison");
+                        GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"{label} Final: Gold {g}, Food {f}, Pop {p}, Gar {gar}", uiSmall);
+                    }
+                    else
+                    {
+                        GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"{label} Final: unavailable", uiSmall);
+                    }
+                    rowY += 15f;
+                }
+            }
             else
             {
-                string shuG = DemoEvidenceFormatter.FormatDiffField(rpt.ShuFinalGold, rpt.ShuExpectedGold, rpt.ShuExpectedScore, "gold");
-                string shuF = DemoEvidenceFormatter.FormatDiffField(rpt.ShuFinalFood, rpt.ShuExpectedFood, rpt.ShuExpectedScore, "food");
-                string shuP = DemoEvidenceFormatter.FormatDiffField(rpt.ShuFinalPop, rpt.ShuExpectedPop, rpt.ShuExpectedScore, "population");
-                string shuGar = DemoEvidenceFormatter.FormatDiffField(rpt.ShuFinalGarrison, rpt.ShuExpectedGarrison, rpt.ShuExpectedScore, "garrison");
-                GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Shu Final: Gold {shuG}, Food {shuF}, Pop {shuP}, Gar {shuGar}", uiSmall);
+                GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), "Final seat comparison: unavailable", uiSmall);
+                rowY += 15f;
             }
-            rowY += 15f;
 
             if (rpt.RawScoreboardMismatches != null && rpt.RawScoreboardMismatches.Count > 0)
             {
-                string mismatchLine = (maskWei || maskShu)
+                string mismatchLine = anyMaskedSeat
                     ? $"Scoreboard Deltas: {rpt.RawScoreboardMismatches.Count} mismatching entries detected (opponent figures hidden in locked seat view)"
                     : $"Scoreboard Deltas: {rpt.RawScoreboardMismatches.Count} mismatching entries detected";
                 GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), mismatchLine, uiReason);
@@ -86,7 +99,7 @@ namespace LuanShi
             {
                 for (int n = 0; n < rpt.ProposedFloatingPointNotes.Count; n++)
                 {
-                    string note = (maskWei || maskShu)
+                    string note = anyMaskedSeat
                         ? "Floating-point/scoreboard note hidden in locked seat view."
                         : rpt.ProposedFloatingPointNotes[n];
                     GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), note, uiHint);
@@ -101,11 +114,15 @@ namespace LuanShi
             rowY += 18f;
             GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Direct Observations: {rpt.DirectObservationMatched}/{rpt.DirectObservationCount} matched", uiSmall);
             rowY += 15f;
+            string inferredDetail = DemoEvidenceFormatter.FormatCommandInferredDetail(rpt, _demoPerspectiveSeat);
             GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f),
-                $"Command Inferred: {rpt.CommandInferredMatched}/{rpt.CommandInferredCount} matched ({DemoEvidenceFormatter.MaskForeignCommandInferredNote(_demoPerspectiveSeat)})",
+                $"Command Inferred: {rpt.CommandInferredMatched}/{rpt.CommandInferredCount} matched ({inferredDetail})",
                 uiSmall);
             rowY += 15f;
-            GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f), $"Unverified Scene Setup: {rpt.UnverifiedSceneSetupCount} neutral entities (city-south, watch-tower-1 in fog)", uiSmall);
+            string unverifiedDetail = DemoEvidenceFormatter.FormatUnverifiedEntitiesDetail(rpt, _demoPerspectiveSeat);
+            GUI.Label(new Rect(4f, rowY, innerW - 8f, 14f),
+                $"Unverified Scene Setup: {rpt.UnverifiedSceneSetupCount} ({unverifiedDetail})",
+                uiSmall);
 
             GUI.EndScrollView();
         }

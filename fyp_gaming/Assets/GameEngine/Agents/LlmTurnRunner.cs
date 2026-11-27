@@ -118,6 +118,7 @@ namespace LuanShi.Engine
         public int InvalidThisTurn { get; private set; }
         public int TotalRequests { get; private set; }
         public string RunId => _runId;
+        internal event Action<LlmRunnerStepEvent> StepRecorded;
 
         /// <summary>Null means cost is unknown (no prices configured or some usage was missing).</summary>
         public double? CostUsd => _costKnown ? _cost : (double?)null;

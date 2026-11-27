@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -313,11 +314,80 @@ namespace LuanShi.Engine
             return $"{actual} (exp {expected}, delta {dStr})";
         }
 
-        public static string MaskForeignCommandInferredNote(string pinnedSeatId)
+        public static string FormatCommandInferredDetail(ReplayComparisonReport rpt, string pinnedSeatId)
         {
-            if (string.IsNullOrEmpty(pinnedSeatId) || string.Equals(pinnedSeatId, "seat-1", StringComparison.Ordinal))
-                return "army-shu-4 moved to (21,1)";
-            return "opponent unit details hidden in locked seat view";
+            if (rpt == null) return "unavailable";
+            if (rpt.CommandInferredCount == 0) return "none";
+            if (rpt.PositionChecks == null || rpt.PositionChecks.Count == 0) return "details unavailable";
+
+            var visible = new List<string>();
+            int hiddenCount = 0;
+            for (int i = 0; i < rpt.PositionChecks.Count; i++)
+            {
+                ReplayPositionCheck pc = rpt.PositionChecks[i];
+                if (pc == null || pc.VerificationKind != ReplayPositionVerificationKind.AcceptedCommandInference) continue;
+                bool masked = !string.IsNullOrEmpty(pinnedSeatId)
+                    && !string.Equals(pinnedSeatId, pc.OwnerSeatId, StringComparison.Ordinal);
+                if (masked)
+                {
+                    hiddenCount++;
+                    continue;
+                }
+                if (pc.ExpectedX.HasValue && pc.ExpectedZ.HasValue)
+                    visible.Add($"{pc.EntityId} moved to ({pc.ExpectedX.Value},{pc.ExpectedZ.Value})");
+                else
+                    visible.Add(pc.EntityId);
+            }
+            if (hiddenCount > 0)
+                visible.Add(hiddenCount == 1
+                    ? "1 opponent unit hidden in locked seat view"
+                    : $"{hiddenCount} opponent units hidden in locked seat view");
+            return visible.Count > 0 ? string.Join("; ", visible) : "details unavailable";
+        }
+
+        public static string FormatUnverifiedEntitiesDetail(ReplayComparisonReport rpt, string pinnedSeatId)
+        {
+            if (rpt == null) return "unavailable";
+            if (rpt.UnverifiedSceneSetupCount == 0) return "none";
+            if (rpt.PositionChecks == null || rpt.PositionChecks.Count == 0) return "details unavailable";
+
+            var visible = new List<string>();
+            int hiddenCount = 0;
+            for (int i = 0; i < rpt.PositionChecks.Count; i++)
+            {
+                ReplayPositionCheck pc = rpt.PositionChecks[i];
+                if (pc == null || pc.VerificationKind != ReplayPositionVerificationKind.UnverifiedSceneSetup) continue;
+                bool masked = !string.IsNullOrEmpty(pinnedSeatId)
+                    && !string.IsNullOrEmpty(pc.OwnerSeatId)
+                    && !string.Equals(pinnedSeatId, pc.OwnerSeatId, StringComparison.Ordinal);
+                if (masked)
+                {
+                    hiddenCount++;
+                    continue;
+                }
+                visible.Add(pc.EntityId);
+            }
+            if (hiddenCount > 0)
+                visible.Add(hiddenCount == 1
+                    ? "1 opponent entity hidden in locked seat view"
+                    : $"{hiddenCount} opponent entities hidden in locked seat view");
+            return visible.Count > 0 ? string.Join(", ", visible) + " (outside sight)" : "details unavailable";
+        }
+
+        public static string FormatVerificationHeadline(ReplayComparisonReport rpt, bool stoppedEarly)
+        {
+            if (rpt == null) return "UNAVAILABLE";
+            bool incomplete = stoppedEarly || rpt.IsIncompleteRun;
+            if (!rpt.RawExactMatch) return "DISCREPANCIES REPORTED";
+            if (incomplete)
+            {
+                return rpt.SnapshotIntegrityVerified
+                    ? "RECORDED SEGMENT MATCHED — STOPPED EARLY (INCOMPLETE MATCH)"
+                    : "RECORDED SEGMENT MATCHED — STOPPED EARLY (SNAPSHOT INTEGRITY NOT VERIFIED)";
+            }
+            if (!rpt.SnapshotIntegrityVerified)
+                return "RECORDED SEGMENT MATCHED — SNAPSHOT INTEGRITY NOT VERIFIED";
+            return "PASS (RAW EXACT & SNAPSHOT VERIFIED)";
         }
 
         private static string OrUnavailable(string s)

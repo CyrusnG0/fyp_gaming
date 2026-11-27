@@ -9,34 +9,34 @@ namespace LuanShi.Engine
         public string GetDisplayedSummarySnapshot()
         {
             var sb = new StringBuilder(512);
-            string state = _isCompleted ? "Completed" : (_state == ReplayState.Playing ? "Playing" : "Paused");
-            string seat = _currentSeatId ?? "seat-0";
-            sb.AppendLine($"OFFLINE REPLAY  |  Season {_currentSeason}/{_totalSeasons}  |  {state} (viewing {seat})");
-            sb.AppendLine($"Zero API calls  |  Req {_currentRequestIndex}/{_totalRequests}  |  Obs matched {_observationHashesMatched}/{_currentRequestIndex}");
+            string seat = _currentSeatId ?? (_engine?.State?.Factions?.Count > 0 ? _engine.State.Factions[0].SeatId : "-");
+            sb.AppendLine($"OFFLINE REPLAY  |  Season {_currentSeason}/{_totalSeasons}  |  {HonestStatusLabel} (viewing {seat})");
+            sb.AppendLine($"Zero API calls  |  Req {_currentRequestIndex}/{_totalRequests}  |  Obs matched {_observationHashesMatched}/{_currentRequestIndex}  |  Action mismatches {_actionOutcomeMismatches}");
 
             var scores = CurrentScores();
-            ReplaySeatScore wei = scores.Count > 0 ? scores[0] : null;
-            ReplaySeatScore shu = scores.Count > 1 ? scores[1] : null;
-
-            string weiG = FormatScoreField(wei, "gold", wei?.Gold ?? 0);
-            string weiF = FormatScoreField(wei, "food", wei?.Food ?? 0);
-            string weiP = FormatScoreField(wei, "population", wei?.Population ?? 0);
-            string weiGar = FormatScoreField(wei, "garrison", wei?.Garrison ?? 0);
-
-            string shuG = FormatScoreField(shu, "gold", shu?.Gold ?? 0);
-            string shuF = FormatScoreField(shu, "food", shu?.Food ?? 0);
-            string shuP = FormatScoreField(shu, "population", shu?.Population ?? 0);
-            string shuGar = FormatScoreField(shu, "garrison", shu?.Garrison ?? 0);
-
-            sb.AppendLine($"Wei (Capital): Gold {weiG} Food {weiF} Pop {weiP} Gar {weiGar}");
-            sb.AppendLine($"Shu (Chengdu): Gold {shuG} Food {shuF} Pop {shuP} Gar {shuGar}");
+            for (int i = 0; i < scores.Count; i++)
+            {
+                ReplaySeatScore sc = scores[i];
+                if (sc == null) continue;
+                string g = FormatScoreField(sc, "gold", sc.Gold);
+                string f = FormatScoreField(sc, "food", sc.Food);
+                string p = FormatScoreField(sc, "population", sc.Population);
+                string gar = FormatScoreField(sc, "garrison", sc.Garrison);
+                sb.AppendLine($"{sc.Faction ?? sc.SeatId}: Gold {g} Food {f} Pop {p} Gar {gar}");
+            }
 
             if (_isCompleted && _finalReport != null)
             {
-                int dWeiG = _finalReport.WeiFinalGold - _finalReport.WeiExpectedGold, dWeiF = _finalReport.WeiFinalFood - _finalReport.WeiExpectedFood;
-                sb.AppendLine($"Wei Summary G:{_finalReport.WeiExpectedGold} ({(dWeiG >= 0 ? "+" : "")}{dWeiG}) F:{_finalReport.WeiExpectedFood} ({(dWeiF >= 0 ? "+" : "")}{dWeiF})");
-                int dShuG = _finalReport.ShuFinalGold - _finalReport.ShuExpectedGold, dShuF = _finalReport.ShuFinalFood - _finalReport.ShuExpectedFood;
-                sb.AppendLine($"Shu Summary G:{_finalReport.ShuExpectedGold} ({(dShuG >= 0 ? "+" : "")}{dShuG}) F:{_finalReport.ShuExpectedFood} ({(dShuF >= 0 ? "+" : "")}{dShuF})");
+                if (_finalReport.SeatScores != null)
+                {
+                    foreach (var ss in _finalReport.SeatScores)
+                    {
+                        if (ss?.ActualScore == null || ss.ExpectedScore == null) continue;
+                        int dG = ss.ActualScore.Gold - ss.ExpectedScore.Gold;
+                        int dF = ss.ActualScore.Food - ss.ExpectedScore.Food;
+                        sb.AppendLine($"{ss.Faction ?? ss.SeatId} Summary G:{ss.ExpectedScore.Gold} ({(dG >= 0 ? "+" : "")}{dG}) F:{ss.ExpectedScore.Food} ({(dF >= 0 ? "+" : "")}{dF})");
+                    }
+                }
             }
 
             var rec = CurrentRequestRecord;
@@ -47,8 +47,18 @@ namespace LuanShi.Engine
 
             if (_isCompleted)
             {
-                bool exact = _finalReport != null && _finalReport.RawExactMatch;
-                sb.AppendLine("VERIFICATION: " + (exact ? "PASS (RAW EXACT)" : "COMPLETED WITH DISCREPANCIES"));
+                string verLabel = _finalReport != null && _finalReport.FullyVerifiedPass
+                    ? "PASS (RAW EXACT)"
+                    : (_finalReport != null && _finalReport.IsIncompleteRun && _finalReport.RawExactMatch
+                        ? (_finalReport.SnapshotIntegrityVerified
+                            ? "RECORDED SEGMENT MATCHED (STOPPED EARLY / INCOMPLETE)"
+                            : "RECORDED SEGMENT MATCHED (STOPPED EARLY; SNAPSHOT INTEGRITY NOT VERIFIED)")
+                        : (_finalReport != null && _finalReport.RawExactMatch && !_finalReport.SnapshotIntegrityVerified
+                            ? "RECORDED SEGMENT MATCHED (SNAPSHOT INTEGRITY NOT VERIFIED)"
+                            : "DISCREPANCIES REPORTED"));
+                sb.AppendLine("VERIFICATION: " + verLabel);
+                if (_finalReport != null && !string.IsNullOrEmpty(_finalReport.SnapshotIntegrityStatus))
+                    sb.AppendLine("Snapshot integrity: " + _finalReport.SnapshotIntegrityStatus);
                 int dirObs = _finalReport != null ? _finalReport.DirectObservationMatched : 0;
                 int dirCount = _finalReport != null ? _finalReport.DirectObservationCount : 0;
                 int cmdInf = _finalReport != null ? _finalReport.CommandInferredMatched : 0;
@@ -69,6 +79,7 @@ namespace LuanShi.Engine
             int shuExpFood = 0, shuExpGold = 0, shuExpPop = 0, shuExpGar = 0;
             ReplaySeatScore weiExpScoreObj = null, shuExpScoreObj = null;
             ReplaySeatScore weiActScoreObj = null, shuActScoreObj = null;
+            var seatScores = new List<ReplaySeatComparisonScore>();
 
             var seasonsSet = new SortedSet<int>();
             if (_bundle.Bootstrap == null)
@@ -158,13 +169,20 @@ namespace LuanShi.Engine
                     if (seasonNum == finalSeasonNum)
                     {
                         finalSeasonSeatsVerified++;
-                        if (actScore.SeatId == "seat-0")
+                        seatScores.Add(new ReplaySeatComparisonScore
+                        {
+                            SeatId = actScore.SeatId,
+                            Faction = !string.IsNullOrEmpty(actScore.Faction) ? actScore.Faction : (expScore.Faction ?? actScore.SeatId),
+                            ActualScore = actScore,
+                            ExpectedScore = expScore
+                        });
+                        if (actScore.SeatId == "seat-0" || (seatScores.Count == 1 && weiActScoreObj == null))
                         {
                             weiFinalFood = actScore.Food; weiFinalGold = actScore.Gold; weiFinalPop = actScore.Population; weiFinalGar = actScore.Garrison;
                             weiExpFood = expScore.Food; weiExpGold = expScore.Gold; weiExpPop = expScore.Population; weiExpGar = expScore.Garrison;
                             weiExpScoreObj = expScore; weiActScoreObj = actScore;
                         }
-                        else if (actScore.SeatId == "seat-1")
+                        else if (actScore.SeatId == "seat-1" || (seatScores.Count == 2 && shuActScoreObj == null))
                         {
                             shuFinalFood = actScore.Food; shuFinalGold = actScore.Gold; shuFinalPop = actScore.Population; shuFinalGar = actScore.Garrison;
                             shuExpFood = expScore.Food; shuExpGold = expScore.Gold; shuExpPop = expScore.Population; shuExpGar = expScore.Garrison;
@@ -248,16 +266,23 @@ namespace LuanShi.Engine
                 }
                 : Array.Empty<string>();
 
+            bool snapshotVerified = _bundle.Bootstrap != null && _bundle.Bootstrap.SnapshotIntegrityVerified;
+            string snapshotStatus = _bundle.Bootstrap != null
+                ? _bundle.Bootstrap.SnapshotIntegrityStatus
+                : "snapshot integrity not verified (no bootstrap snapshot)";
+
             var deps = new List<string>();
             if (_bundle.Bootstrap != null)
             {
                 deps.Add($"Replay bootstrap ({ReplayBootstrap.Schema}): seed={_bundle.Bootstrap.Seed}, scenario={_bundle.Bootstrap.ScenarioId ?? "default"}, profile={_bundle.Bootstrap.BalanceProfile?.Key ?? "unknown"}.");
+                deps.Add($"Snapshot integrity: {snapshotStatus}.");
                 deps.Add($"Command schemas enabled: attack={_allowAttack}, research={_allowResearch}, diplomacy={_allowDiplomacy}, garrison_conversion={_allowGarrisonConversion}, llm_visible_march_routes={_llmVisibleMarchRoutes}, engine_require_visible_march_routes={ReplayedVisibleMarchRoutes}, engine_require_assault_troop_ratio={ReplayedAssaultTroopRatio}.");
                 if (_isIncompleteRun)
                     deps.Add($"Incomplete/paused run: stopped at Season {_currentSeason} ({_currentSeatId ?? "unknown"}), reason='{_stopReason ?? "unknown"}'. Final incomplete season was not rolled over.");
             }
             else
             {
+                deps.Add($"Snapshot integrity: {snapshotStatus}.");
                 deps.Add("RNG Seed 12345: EndSeason population growth sequence (rng.NextDouble() called per owned non-starving city).");
                 deps.Add("easy-research balance profile: starting food 1500, gold 900, base harvest 300, 0.5x upkeep & domestic gold cost.");
                 deps.Add("JIT Float Evaluation (Unity Mono F64 CIL stack vs .NET CoreCLR F32): at S1 pop=9000, (int)(9000*0.01f) is 89 in Mono F64 vs 90 in CoreCLR F32 (+1 gold).");
@@ -328,7 +353,10 @@ namespace LuanShi.Engine
                 AssaultTroopRatioRuleEstablished = _assaultTroopRatioRuleEstablished,
                 EstablishedAssaultTroopRatio = _establishedAssaultTroopRatio,
                 AssaultTroopRatioRuleNote = _assaultTroopRatioRuleNote,
-                RawExactMatch = rawExact
+                RawExactMatch = rawExact,
+                SnapshotIntegrityVerified = snapshotVerified,
+                SnapshotIntegrityStatus = snapshotStatus,
+                SeatScores = seatScores
             };
         }
 

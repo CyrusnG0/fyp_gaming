@@ -39,6 +39,24 @@ namespace LuanShi.Engine
         public string InitialWorldSha256;
         public JsonObject RawMap;
         public JsonObject RawWorld;
+
+        public bool HasInitialMapSha256 => !string.IsNullOrEmpty(InitialMapSha256);
+        public bool HasInitialWorldSha256 => !string.IsNullOrEmpty(InitialWorldSha256);
+        public bool SnapshotIntegrityVerified => HasInitialMapSha256 && HasInitialWorldSha256;
+
+        public string SnapshotIntegrityStatus
+        {
+            get
+            {
+                if (SnapshotIntegrityVerified)
+                    return "verified (initial_map_sha256 & initial_world_sha256 matched)";
+                if (!HasInitialMapSha256 && !HasInitialWorldSha256)
+                    return "snapshot integrity not verified (missing initial_map_sha256 and initial_world_sha256)";
+                return !HasInitialMapSha256
+                    ? "snapshot integrity not verified (missing initial_map_sha256)"
+                    : "snapshot integrity not verified (missing initial_world_sha256)";
+            }
+        }
     }
 
     /// <summary>
@@ -312,7 +330,7 @@ namespace LuanShi.Engine
                 state.WatchTowers.Add(new WatchTowerState
                 {
                     Id = Str(t, "id"),
-                    Name = Str(t, "name"),
+                    Name = Str(t, "name", null),
                     X = Int(t, "x"),
                     Z = Int(t, "z"),
                     OwnerSeatId = string.IsNullOrEmpty(owner) ? null : owner,

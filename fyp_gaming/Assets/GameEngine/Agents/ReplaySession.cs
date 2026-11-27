@@ -373,7 +373,9 @@ namespace LuanShi.Engine
                     else
                     {
                         _actionOutcomeMismatches++;
-                        _actionDiscrepancies.Add($"Req {req.TotalRequests} (Season {req.Season}): voluntary end_turn outcome mismatch (req.ParseOk={req.ParseOk}, req.ResultOk={req.ResultOk}, endResOk={endResOk})");
+                        string mismatchMsg = $"Req {req.TotalRequests} (Season {req.Season}): voluntary end_turn outcome mismatch (req.ParseOk={req.ParseOk}, req.ResultOk={req.ResultOk}, endResOk={endResOk})";
+                        _actionDiscrepancies.Add(mismatchMsg);
+                        RecordDivergence(mismatchMsg);
                     }
                 }
                 else
@@ -427,18 +429,24 @@ namespace LuanShi.Engine
                         else
                         {
                             _rejectionReasonMismatches++; _actionOutcomeMismatches++;
-                            _actionDiscrepancies.Add($"Req {req.TotalRequests} (Season {req.Season}): rejection category/reason mismatch (recParse={req.ParseOk}, actParse={replayedParseOk}, recErr='{req.ResultError}', actErr='{replayedError}')");
+                            string mismatchMsg = $"Req {req.TotalRequests} (Season {req.Season}): rejection category/reason mismatch (recParse={req.ParseOk}, actParse={replayedParseOk}, recErr='{req.ResultError}', actErr='{replayedError}')";
+                            _actionDiscrepancies.Add(mismatchMsg);
+                            RecordDivergence(mismatchMsg);
                         }
                     }
                     else if (req.ParseOk && req.ResultOk && !replayedOk)
                     {
                         _unexpectedRejections++; _actionOutcomeMismatches++;
-                        _actionDiscrepancies.Add($"Req {req.TotalRequests} (Season {req.Season}): unexpected rejection ({replayedError})");
+                        string mismatchMsg = $"Req {req.TotalRequests} (Season {req.Season}): unexpected rejection ({replayedError})";
+                        _actionDiscrepancies.Add(mismatchMsg);
+                        RecordDivergence(mismatchMsg);
                     }
                     else if ((!req.ParseOk || !req.ResultOk) && replayedOk)
                     {
                         _unexpectedAcceptances++; _actionOutcomeMismatches++;
-                        _actionDiscrepancies.Add($"Req {req.TotalRequests} (Season {req.Season}): unexpected acceptance");
+                        string mismatchMsg = $"Req {req.TotalRequests} (Season {req.Season}): unexpected acceptance";
+                        _actionDiscrepancies.Add(mismatchMsg);
+                        RecordDivergence(mismatchMsg);
                     }
                 }
             }
@@ -565,6 +573,11 @@ namespace LuanShi.Engine
             {
                 _engine.EndSeason();
                 RecordScoreboard(_currentSeason);
+                if (StoppedEarlyInRecording)
+                {
+                    _isIncompleteRun = true;
+                    _stopReason = _bundle.Summary?.StopReason;
+                }
             }
             else
             {

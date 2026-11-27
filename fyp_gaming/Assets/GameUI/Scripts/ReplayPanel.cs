@@ -193,26 +193,26 @@ namespace LuanShi
 
         void DrawReplayScoreboards(float x, float y, float width)
         {
-            float colW = (width - 8f) * 0.5f;
             var scores = _replaySession != null ? _replaySession.CurrentScores() : null;
-            ReplaySeatScore wei = scores != null && scores.Count > 0 ? scores[0] : null;
-            ReplaySeatScore shu = scores != null && scores.Count > 1 ? scores[1] : null;
-
-            bool maskWei = IsForeignSeatHiddenInView(wei?.SeatId ?? "seat-0");
-            bool maskShu = IsForeignSeatHiddenInView(shu?.SeatId ?? "seat-1");
-
-            GUI.Label(new Rect(x, y, colW, 15f), "Wei (Capital)", uiSmall);
-            GUI.Label(new Rect(x, y + 15f, colW, 14f), maskWei
-                ? "Resources: hidden (fog)"
-                : $"G:{FormatScoreField(wei, "gold", wei?.Gold ?? 0)} F:{FormatScoreField(wei, "food", wei?.Food ?? 0)} P:{FormatScoreField(wei, "population", wei?.Population ?? 0)} Gar:{FormatScoreField(wei, "garrison", wei?.Garrison ?? 0)}",
-                uiMonoTiny);
-
-            float col2X = x + colW + 8f;
-            GUI.Label(new Rect(col2X, y, colW, 15f), "Shu (Chengdu)", uiSmall);
-            GUI.Label(new Rect(col2X, y + 15f, colW, 14f), maskShu
-                ? "Resources: hidden (fog)"
-                : $"G:{FormatScoreField(shu, "gold", shu?.Gold ?? 0)} F:{FormatScoreField(shu, "food", shu?.Food ?? 0)} P:{FormatScoreField(shu, "population", shu?.Population ?? 0)} Gar:{FormatScoreField(shu, "garrison", shu?.Garrison ?? 0)}",
-                uiMonoTiny);
+            if (scores == null || scores.Count == 0)
+            {
+                GUI.Label(new Rect(x, y, width, 15f), "Faction totals: unavailable", uiSmall);
+                return;
+            }
+            int count = Math.Min(2, scores.Count);
+            float colW = count == 1 ? width : (width - 8f) * 0.5f;
+            for (int i = 0; i < count; i++)
+            {
+                ReplaySeatScore sc = scores[i];
+                float colX = x + i * (colW + 8f);
+                string title = !string.IsNullOrEmpty(sc?.Faction) ? sc.Faction : (sc?.SeatId ?? $"Seat {i + 1}");
+                bool masked = !string.IsNullOrEmpty(sc?.SeatId) && IsForeignSeatHiddenInView(sc.SeatId);
+                GUI.Label(new Rect(colX, y, colW, 15f), EllipsizeToWidth(uiSmall, title, colW), uiSmall);
+                GUI.Label(new Rect(colX, y + 15f, colW, 14f), masked
+                    ? "Resources: hidden (fog)"
+                    : $"G:{FormatScoreField(sc, "gold", sc?.Gold ?? 0)} F:{FormatScoreField(sc, "food", sc?.Food ?? 0)} P:{FormatScoreField(sc, "population", sc?.Population ?? 0)} Gar:{FormatScoreField(sc, "garrison", sc?.Garrison ?? 0)}",
+                    uiMonoTiny);
+            }
         }
 
         void DrawReplayTurnControl()

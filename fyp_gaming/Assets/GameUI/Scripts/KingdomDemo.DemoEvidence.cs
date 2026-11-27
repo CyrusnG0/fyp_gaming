@@ -273,22 +273,35 @@ namespace LuanShi
             if (_replaySession.IsCompleted && _replaySession.FinalReport != null)
             {
                 ReplayComparisonReport rpt = _replaySession.FinalReport;
-                bool maskWei = IsForeignSeatHiddenInView("seat-0");
-                bool maskShu = IsForeignSeatHiddenInView("seat-1");
+                bool stoppedEarly = _replaySession.StoppedEarlyInRecording;
                 sb.AppendLine();
-                sb.AppendLine(rpt.RawExactMatch
-                    ? "[VERIFICATION: PASS (RAW EXACT)]"
-                    : "[VERIFICATION: DISCREPANCIES REPORTED]");
+                sb.AppendLine($"[VERIFICATION: {DemoEvidenceFormatter.FormatVerificationHeadline(rpt, stoppedEarly)}]");
+                sb.AppendLine($"Snapshot integrity: {rpt.SnapshotIntegrityStatus ?? "unavailable"}");
+                string inferred = DemoEvidenceFormatter.FormatCommandInferredDetail(rpt, _demoPerspectiveSeat);
+                string unverified = DemoEvidenceFormatter.FormatUnverifiedEntitiesDetail(rpt, _demoPerspectiveSeat);
                 sb.AppendLine($"Positions: {rpt.DirectObservationMatched}/{rpt.DirectObservationCount} obs, " +
-                              $"{rpt.CommandInferredMatched}/{rpt.CommandInferredCount} cmd-inferred ({DemoEvidenceFormatter.MaskForeignCommandInferredNote(_demoPerspectiveSeat)}), " +
-                              $"{rpt.UnverifiedSceneSetupCount} unverified (fog/setup)");
-                sb.AppendLine(maskWei
-                    ? "Wei Final: hidden in locked seat view"
-                    : $"Wei Final: Gold {DemoEvidenceFormatter.FormatDiffField(rpt.WeiFinalGold, rpt.WeiExpectedGold, rpt.WeiExpectedScore, "gold")}, Food {DemoEvidenceFormatter.FormatDiffField(rpt.WeiFinalFood, rpt.WeiExpectedFood, rpt.WeiExpectedScore, "food")}");
-                sb.AppendLine(maskShu
-                    ? "Shu Final: hidden in locked seat view"
-                    : $"Shu Final: Gold {DemoEvidenceFormatter.FormatDiffField(rpt.ShuFinalGold, rpt.ShuExpectedGold, rpt.ShuExpectedScore, "gold")}, Food {DemoEvidenceFormatter.FormatDiffField(rpt.ShuFinalFood, rpt.ShuExpectedFood, rpt.ShuExpectedScore, "food")}");
-                if (rpt.ProposedFloatingPointNotes != null && !maskWei && !maskShu)
+                              $"{rpt.CommandInferredMatched}/{rpt.CommandInferredCount} cmd-inferred ({inferred}), " +
+                              $"{rpt.UnverifiedSceneSetupCount} unverified ({unverified})");
+                bool anyMasked = false;
+                if (rpt.SeatScores != null && rpt.SeatScores.Count > 0)
+                {
+                    for (int si = 0; si < rpt.SeatScores.Count; si++)
+                    {
+                        ReplaySeatComparisonScore ss = rpt.SeatScores[si];
+                        if (ss == null) continue;
+                        string label = string.IsNullOrEmpty(ss.Faction) ? (ss.SeatId ?? $"seat-{si}") : ss.Faction;
+                        if (IsForeignSeatHiddenInView(ss.SeatId))
+                        {
+                            anyMasked = true;
+                            sb.AppendLine($"{label} Final: hidden in locked seat view");
+                        }
+                        else if (ss.ActualScore != null)
+                        {
+                            sb.AppendLine($"{label} Final: Gold {DemoEvidenceFormatter.FormatDiffField(ss.ActualScore.Gold, ss.ExpectedScore?.Gold ?? 0, ss.ExpectedScore, "gold")}, Food {DemoEvidenceFormatter.FormatDiffField(ss.ActualScore.Food, ss.ExpectedScore?.Food ?? 0, ss.ExpectedScore, "food")}");
+                        }
+                    }
+                }
+                if (rpt.ProposedFloatingPointNotes != null && !anyMasked)
                     foreach (string n in rpt.ProposedFloatingPointNotes) sb.AppendLine("Note: " + n);
             }
 

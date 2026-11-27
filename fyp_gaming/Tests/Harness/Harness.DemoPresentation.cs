@@ -19,6 +19,10 @@ internal static partial class Harness
         TestEvidenceLabelsAndPayloads();
         TestPerspectivePrivacyAndActingLabels();
         TestAlignmentAndUnavailableStates();
+        TestSecondScenarioAndArbitrarySeats();
+        TestMidRunOutcomeMismatchStatus();
+        TestBootstrapHashesAndStoppedEarly();
+        TestLiveSpectatorInquiryNoteAndInvalidCards();
     }
 
     private static void TestPersonaNonInferenceAndMissingExplanation()
@@ -508,13 +512,46 @@ internal static partial class Harness
               && !maskedSpecEv.Contains("secret-hash-999"),
             "[DEMO-PRES] locked-seat spectator Evidence masks opponent observation hash, prompts, raw reply & command JSON");
 
-        Check(!DemoEvidenceFormatter.MaskForeignCommandInferredNote("seat-0").Contains("army-shu-4")
-              && !DemoEvidenceFormatter.MaskForeignCommandInferredNote("seat-0").Contains("(21,1)")
-              && DemoEvidenceFormatter.MaskForeignCommandInferredNote("seat-1").Contains("army-shu-4")
-              && DemoEvidenceFormatter.MaskForeignCommandInferredNote(null).Contains("army-shu-4"),
-            "[DEMO-PRES] locked Wei comparison masks hidden Shu inferred army location while Shu/Acting retain it");
+        var fakeChecks = new ReplayComparisonReport
+        {
+            CommandInferredCount = 1,
+            CommandInferredMatched = 1,
+            UnverifiedSceneSetupCount = 2,
+            PositionChecks = new[]
+            {
+                new ReplayPositionCheck
+                {
+                    EntityId = "army-wu-1", EntityKind = "army", OwnerSeatId = "seat-south",
+                    ExpectedX = 14, ExpectedZ = 9, ActualX = 14, ActualZ = 9,
+                    VerificationKind = ReplayPositionVerificationKind.AcceptedCommandInference
+                },
+                new ReplayPositionCheck
+                {
+                    EntityId = "city-pass", EntityKind = "city", OwnerSeatId = null,
+                    VerificationKind = ReplayPositionVerificationKind.UnverifiedSceneSetup
+                },
+                new ReplayPositionCheck
+                {
+                    EntityId = "tower-east", EntityKind = "tower", OwnerSeatId = "seat-south",
+                    VerificationKind = ReplayPositionVerificationKind.UnverifiedSceneSetup
+                },
+            }
+        };
+        string northInf = DemoEvidenceFormatter.FormatCommandInferredDetail(fakeChecks, "seat-north");
+        string southInf = DemoEvidenceFormatter.FormatCommandInferredDetail(fakeChecks, "seat-south");
+        string actingInf = DemoEvidenceFormatter.FormatCommandInferredDetail(fakeChecks, null);
+        Check(!northInf.Contains("army-wu-1") && northInf.Contains("hidden in locked seat view")
+              && southInf.Contains("army-wu-1 moved to (14,9)")
+              && actingInf.Contains("army-wu-1 moved to (14,9)"),
+            "[DEMO-PRES] position inference masking uses arbitrary seat IDs cleanly without hardcoded entities");
 
-        var missingScore = new ReplaySeatScore { SeatId = "seat-1", MissingFields = new[] { "food" } };
+        string northUnv = DemoEvidenceFormatter.FormatUnverifiedEntitiesDetail(fakeChecks, "seat-north");
+        string southUnv = DemoEvidenceFormatter.FormatUnverifiedEntitiesDetail(fakeChecks, "seat-south");
+        Check(northUnv.Contains("city-pass") && !northUnv.Contains("tower-east") && northUnv.Contains("hidden in locked seat view")
+              && southUnv.Contains("city-pass") && southUnv.Contains("tower-east"),
+            "[DEMO-PRES] unverified entity list derives dynamically from recording and respects foreign seat lock");
+
+        var missingScore = new ReplaySeatScore { SeatId = "seat-south", MissingFields = new[] { "food" } };
         Check(DemoEvidenceFormatter.FormatDiffField(120, 0, missingScore, "food").Contains("unavailable")
               && DemoEvidenceFormatter.FormatDiffField(120, 0, null, "gold").Contains("unavailable"),
             "[DEMO-PRES] comparison diff renders unestablished expected/delta explicitly as unavailable");
@@ -538,7 +575,6 @@ internal static partial class Harness
               && unrecordedConseq.Contains("unavailable"),
             "[DEMO-PRES] consequence builder distinguishes provider failure, empty reply, and unrecorded outcomes");
 
-        // Verify SpectatorSession populates SystemPrompt/UserPrompt/ObservationJsonChars on recorded action entry.
         var engine = BuildPaidShapeEngine(42, "spec-evidence");
         var cfg = new LlmConfig { Provider = "fake", Model = "fake", MaxRequestsPerTurn = 4, RequestTimeoutMs = 1000 };
         var fake = new FakeLlmTransport();
@@ -563,5 +599,268 @@ internal static partial class Harness
               && entry.ConsequencesBySeat.TryGetValue("seat-1", out string shuView)
               && shuView == DemoDisclosurePolicy.HiddenOpponentConsequence,
             "[DEMO-PRES] SpectatorSession masks domestic opponent consequence in foreign seat view");
+    }
+
+    private static void TestSecondScenarioAndArbitrarySeats()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "luanshi-alt-scen-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var eng = new GameEngine(777);
+            eng.State.GameId = "alt-scenario-game";
+            eng.State.ScenarioId = "alt-front-v1";
+            eng.State.Map = ReplaySession.BuildDefaultStaggeredHexMap();
+            eng.State.Factions.Add(new FactionState { SeatId = "seat-north", Name = "Han", Controller = ControllerType.Llm, Prestige = 50 });
+            eng.State.Factions.Add(new FactionState { SeatId = "seat-south", Name = "Wu", Controller = ControllerType.Llm, Prestige = 50 });
+            eng.State.Cities.Add(new CityState { Id = "city-luoyang", Name = "Luoyang", OwnerSeatId = "seat-north", X = 2, Z = 2, Population = 6000, Food = 2000, Gold = 800, Garrison = 400, Morale = 75 });
+            eng.State.Cities.Add(new CityState { Id = "city-jianye", Name = "Jianye", OwnerSeatId = "seat-south", X = 22, Z = 14, Population = 6000, Food = 2000, Gold = 800, Garrison = 400, Morale = 75 });
+            eng.State.Cities.Add(new CityState { Id = "city-pass", Name = "Hulao Pass", OwnerSeatId = null, X = 12, Z = 8, Population = 3000, Food = 500, Gold = 200, Garrison = 200, Morale = 60 });
+            eng.State.Armies.Add(new ArmyState { Id = "army-han-1", Name = "Han Guard", OwnerSeatId = "seat-north", X = 3, Z = 2, Troops = 1000, Morale = 80, UnitType = UnitTypes.Infantry });
+            eng.State.Armies.Add(new ArmyState { Id = "army-wu-1", Name = "Wu Guard", OwnerSeatId = "seat-south", X = 21, Z = 14, Troops = 1000, Morale = 80, UnitType = UnitTypes.Infantry });
+            eng.State.WatchTowers.Add(new WatchTowerState { Id = "tower-east", Name = "East Tower", X = 18, Z = 2, OwnerSeatId = null });
+
+            string cfgPath = Path.Combine(root, "cfg.json");
+            File.WriteAllText(cfgPath, "{\"provider\":\"fake\",\"enable_personas\":false,\"spatial_context\":\"rich\",\"max_requests_per_turn\":4,\"max_actions_per_turn\":1,\"max_total_requests\":12,\"max_prompt_chars\":80000}");
+            LlmConfig cfg = LlmConfig.LoadFromFile(cfgPath);
+            var fake = new FakeLlmTransport();
+            fake.EnqueueSuccess("{\"type\":\"end_turn\",\"summary\":\"Han waits\",\"reason\":\"Hold\"}");
+            fake.EnqueueSuccess("{\"type\":\"march\",\"target_id\":\"army-wu-1\",\"param_a\":20,\"param_b\":13,\"summary\":\"Advance\",\"reason\":\"Patrol\"}");
+            var rec = new LlmRunRecorder(root);
+            var runner = new LlmTurnRunner(fake, cfg, rec);
+            eng.BeginSeason();
+            var spec = new SpectatorSession(eng, runner, 1, 777, rec);
+            rec.WriteReplayBootstrap(eng, 777, cfg, "alt-rev", "spectator", 1);
+            spec.Start();
+            while (spec.State == SpectatorState.Running) { spec.Tick(); Thread.Sleep(1); }
+            SpectatorSummary.Write(root, spec, cfg, fake, runner);
+
+            string runId = runner.RunId;
+            ReplayLoader.TryResolveRunFiles(runId, root, out string rs, out string rj, out string re, out string rb, out _);
+            ReplayBundle bundle = ReplayLoader.Load(rs, rj, re, runId, rb);
+            var replay = new ReplaySession(bundle);
+            replay.RunToCompletion();
+            ReplayComparisonReport rpt = replay.FinalReport;
+            string diag = replay.ObservationHashDiscrepancies != null && replay.ObservationHashDiscrepancies.Count > 0
+                ? replay.ObservationHashDiscrepancies[0] : "";
+            Check(rpt != null && rpt.SeatScores != null && rpt.SeatScores.Count == 2
+                  && rpt.SeatScores[0].SeatId == "seat-north" && rpt.SeatScores[0].Faction == "Han"
+                  && rpt.SeatScores[1].SeatId == "seat-south" && rpt.SeatScores[1].Faction == "Wu",
+                $"[DEMO-PRES] second scenario report captures non-seat-0/seat-1 identities dynamically (completed={replay.IsCompleted}, status='{replay.HonestStatusLabel}', diag='{diag}', seats={rpt?.SeatScores?.Count ?? -1})");
+            string inferredActing = DemoEvidenceFormatter.FormatCommandInferredDetail(rpt, null);
+            string inferredNorth = DemoEvidenceFormatter.FormatCommandInferredDetail(rpt, "seat-north");
+            string unverifiedActing = DemoEvidenceFormatter.FormatUnverifiedEntitiesDetail(rpt, null);
+            string snap = replay.GetDisplayedSummarySnapshot();
+            Check(inferredActing.Contains("army-wu-1 moved to (20,13)")
+                  && !inferredNorth.Contains("army-wu-1")
+                  && unverifiedActing.Contains("city-pass") && !unverifiedActing.Contains("city-south")
+                  && snap.Contains("Han:") && snap.Contains("Wu:") && !snap.Contains("Wei (Capital)"),
+                $"[DEMO-PRES] second scenario comparison & summary derive entities/factions from current run with zero hardcoded strings (inf='{inferredActing}', unv='{unverifiedActing}')");
+        }
+        finally
+        {
+            try { Directory.Delete(root, true); } catch { }
+        }
+    }
+
+    private static void TestMidRunOutcomeMismatchStatus()
+    {
+        var bundle = new ReplayBundle
+        {
+            Summary = new ReplaySummaryData
+            {
+                RunId = ReplayLoader.VerifiedDemoRunId,
+                Seed = 12345,
+                SeasonsPlanned = 2,
+                SeasonsPlayed = 2,
+                State = "Completed",
+                TotalRequests = 2,
+            },
+            Requests = new[]
+            {
+                new ReplayRequestRecord
+                {
+                    RunId = ReplayLoader.VerifiedDemoRunId,
+                    Seed = 12345,
+                    SeatId = "seat-0",
+                    Season = 1,
+                    TurnToken = 1,
+                    RequestIndex = 1,
+                    TotalRequests = 1,
+                    RawModelText = "{\"type\":\"levy_tax\",\"target_id\":\"city-does-not-exist\"}",
+                    ParseOk = true,
+                    ResultOk = true,
+                    ResultRecorded = true,
+                    ObservationHash = ""
+                },
+                new ReplayRequestRecord
+                {
+                    RunId = ReplayLoader.VerifiedDemoRunId,
+                    Seed = 12345,
+                    SeatId = "seat-1",
+                    Season = 1,
+                    TurnToken = 2,
+                    RequestIndex = 2,
+                    TotalRequests = 2,
+                    RawModelText = "{\"type\":\"end_turn\"}",
+                    ParseOk = true,
+                    ResultOk = true,
+                    ResultRecorded = true,
+                    ObservationHash = ""
+                }
+            }
+        };
+
+        var pausedSession = new ReplaySession(bundle) { PauseOnDivergence = true };
+        pausedSession.StepRequest();
+        Check(pausedSession.ActionOutcomeMismatches == 1
+              && pausedSession.HasMismatch
+              && pausedSession.State == ReplayState.Paused
+              && pausedSession.HonestStatusLabel.Contains("Paused")
+              && pausedSession.HonestStatusLabel.Contains("1 action-outcome mismatch"),
+            $"[DEMO-PRES] mid-run outcome mismatch shows immediately with count while paused (got '{pausedSession.HonestStatusLabel}')");
+
+        var continuingSession = new ReplaySession(bundle) { PauseOnDivergence = false };
+        continuingSession.Play();
+        continuingSession.StepRequest();
+        Check(continuingSession.ActionOutcomeMismatches == 1
+              && continuingSession.State == ReplayState.Playing
+              && continuingSession.HonestStatusLabel.Contains("Continuing")
+              && continuingSession.HonestStatusLabel.Contains("1 action-outcome mismatch"),
+            $"[DEMO-PRES] mid-run outcome mismatch preserves count and distinguishes Continuing playback (got '{continuingSession.HonestStatusLabel}')");
+    }
+
+    private static void TestBootstrapHashesAndStoppedEarly()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "luanshi-hash-stop-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var eng = BuildPaidShapeEngine(12345, "hash-stop-test");
+            var cfg = new LlmConfig { Provider = "fake", Model = "fake", MaxRequestsPerTurn = 3, MaxTotalRequests = 12 };
+            var fake = new FakeLlmTransport();
+            fake.EnqueueSuccess("{\"type\":\"end_turn\"}");
+            fake.EnqueueSuccess("{\"type\":\"end_turn\"}");
+            var rec = new LlmRunRecorder(root);
+            var runner = new LlmTurnRunner(fake, cfg, rec);
+            string fullBoot = rec.WriteReplayBootstrap(eng, 12345, cfg, "rev", "spectator", 1);
+            var spec = new SpectatorSession(eng, runner, 1, 12345, rec);
+            spec.Start();
+            while (spec.State == SpectatorState.Running) { spec.Tick(); Thread.Sleep(1); }
+            SpectatorSummary.Write(root, spec, cfg, fake, runner);
+
+            string runId = runner.RunId;
+            ReplayLoader.TryResolveRunFiles(runId, root, out string rs, out string rj, out string re, out string rb, out _);
+
+            // 1) Missing initial_map_sha256: still loadable, integrity NOT verified, never PASS.
+            string bootNoMapHash = Path.Combine(root, runId + "-nomap.json");
+            string bootRaw = File.ReadAllText(rb);
+            int idx = bootRaw.IndexOf("\"initial_map_sha256\":", StringComparison.Ordinal);
+            int commaAfter = bootRaw.IndexOf(',', idx + 22);
+            string strippedMap = bootRaw.Remove(idx, commaAfter - idx + 1);
+            File.WriteAllText(bootNoMapHash, strippedMap);
+            ReplayBundle noMapBundle = ReplayLoader.Load(rs, rj, re, runId, bootNoMapHash);
+            Check(!noMapBundle.Bootstrap.SnapshotIntegrityVerified
+                  && noMapBundle.Bootstrap.SnapshotIntegrityStatus.Contains("snapshot integrity not verified"),
+                "[DEMO-PRES] older bootstrap missing map hash loads but marks snapshot integrity not verified");
+
+            var unverifiedReplay = new ReplaySession(noMapBundle);
+            unverifiedReplay.RunToCompletion();
+            Check(!unverifiedReplay.FinalReport.FullyVerifiedPass
+                  && !unverifiedReplay.FinalReport.ExactVerificationPassed
+                  && unverifiedReplay.HonestStatusLabel.Contains("snapshot integrity not verified")
+                  && !DemoEvidenceFormatter.FormatVerificationHeadline(unverifiedReplay.FinalReport, false).Contains("PASS"),
+                $"[DEMO-PRES] missing bootstrap hash never claims clean pass (status='{unverifiedReplay.HonestStatusLabel}')");
+
+            // 2) Missing initial_world_sha256: also not verified.
+            string bootNoWorldHash = Path.Combine(root, runId + "-noworld.json");
+            int wIdx = bootRaw.IndexOf("\"initial_world_sha256\":", StringComparison.Ordinal);
+            int wComma = bootRaw.IndexOf(',', wIdx + 24);
+            File.WriteAllText(bootNoWorldHash, bootRaw.Remove(wIdx, wComma - wIdx + 1));
+            ReplayBootstrapData noWorldBoot = ReplayBootstrapLoader.LoadFromFile(bootNoWorldHash, runId, 12345);
+            Check(!noWorldBoot.SnapshotIntegrityVerified,
+                "[DEMO-PRES] bootstrap missing world hash marks snapshot integrity not verified");
+
+            // 3) Present but incorrect hash still fails closed.
+            string badBoot = Path.Combine(root, runId + "-badhash.json");
+            File.WriteAllText(badBoot, bootRaw.Replace("\"initial_map_sha256\":\"", "\"initial_map_sha256\":\"0000"));
+            bool threw = false;
+            try { ReplayBootstrapLoader.LoadFromFile(badBoot, runId, 12345); }
+            catch (InvalidDataException ex) { threw = ex.Message.Contains("sha256 mismatch"); }
+            Check(threw, "[DEMO-PRES] present but incorrect bootstrap hash fails closed");
+
+            // 4) Stopped-early run with verified hashes and matching recorded steps NEVER claims completed clean match.
+            string sumPaused = File.ReadAllText(rs).Replace("\"seasons_planned\":1", "\"seasons_planned\":4").Replace("\"state\":\"Completed\"", "\"state\":\"Paused\"");
+            string rsPaused = Path.Combine(root, "paused-summary.json");
+            File.WriteAllText(rsPaused, sumPaused);
+            ReplayBundle stoppedBundle = ReplayLoader.Load(rsPaused, rj, re, runId, rb);
+            var stoppedReplay = new ReplaySession(stoppedBundle);
+            stoppedReplay.RunToCompletion();
+            string headline = DemoEvidenceFormatter.FormatVerificationHeadline(stoppedReplay.FinalReport, stoppedReplay.StoppedEarlyInRecording);
+            string snap = stoppedReplay.GetDisplayedSummarySnapshot();
+            Check(stoppedReplay.StoppedEarlyInRecording
+                  && stoppedReplay.FinalReport.RawExactMatch
+                  && !stoppedReplay.FinalReport.FullyVerifiedPass
+                  && stoppedReplay.HonestStatusLabel.Contains("Recorded segment matched")
+                  && stoppedReplay.HonestStatusLabel.Contains("stopped early")
+                  && !stoppedReplay.HonestStatusLabel.StartsWith("Completed", StringComparison.Ordinal)
+                  && headline.Contains("RECORDED SEGMENT MATCHED") && headline.Contains("STOPPED EARLY") && !headline.Contains("PASS")
+                  && snap.Contains("RECORDED SEGMENT MATCHED") && !snap.Contains("PASS (RAW EXACT)"),
+                $"[DEMO-PRES] stopped-early exact segment distinguishes matched segment from completed match (status='{stoppedReplay.HonestStatusLabel}')");
+        }
+        finally
+        {
+            try { Directory.Delete(root, true); } catch { }
+        }
+    }
+
+    private static void TestLiveSpectatorInquiryNoteAndInvalidCards()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "luanshi-spec-parity-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var eng = BuildPaidShapeEngine(12345, "spec-parity");
+            string cfgPath = Path.Combine(root, "cfg.json");
+            File.WriteAllText(cfgPath, "{\"provider\":\"fake\",\"enable_deliberation\":true,\"enable_manual_lookup\":true,\"max_inquiries_per_turn\":2,\"max_inquiries_per_session\":6,\"max_requests_per_turn\":8,\"max_actions_per_turn\":2,\"max_invalid_per_turn\":3,\"max_total_requests\":12}");
+            LlmConfig cfg = LlmConfig.LoadFromFile(cfgPath);
+            var fake = new FakeLlmTransport();
+            fake.EnqueueSuccess("not-valid-json");
+            fake.EnqueueSuccess("{\"tool\":\"manual_lookup\",\"topic\":\"recruit\"}");
+            fake.EnqueueSuccess("{\"note\":\"Save treasury for autumn levy\"}");
+            fake.EnqueueSuccess("{\"type\":\"levy_tax\",\"target_id\":\"city-wei\",\"summary\":\"Tax Capital\",\"reason\":\"Need gold\"}");
+            fake.EnqueueSuccess("{\"type\":\"end_turn\",\"summary\":\"Done\",\"reason\":\"End turn\"}");
+
+            var runner = new LlmTurnRunner(fake, cfg, null);
+            var session = new SpectatorSession(eng, runner, 1, 12345);
+            session.Start();
+            for (int i = 0; i < 80 && session.State == SpectatorState.Running && session.ActionFeed.Count < 5; i++)
+            {
+                session.Tick();
+                Thread.Sleep(2);
+            }
+
+            var actions = session.ActionFeed;
+            bool hasInvalid = false, hasInquiry = false, hasNote = false, hasTax = false, hasEnd = false;
+            bool foreignHiddenAll = true;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                var a = actions[i];
+                if (a.SeatId != "seat-0") continue;
+                if (a.PlainAction.Contains("Invalid model reply")) hasInvalid = true;
+                if (a.PlainAction.Contains("Consulted manual_lookup")) hasInquiry = true;
+                if (a.PlainAction.Contains("Saved private strategic note")) hasNote = true;
+                if (a.PlainAction.Contains("Levied tax")) hasTax = true;
+                if (a.PlainAction.Contains("Ended turn")) hasEnd = true;
+                if (!a.ConsequencesBySeat.TryGetValue("seat-1", out string fv) || fv != DemoDisclosurePolicy.HiddenOpponentConsequence)
+                    foreignHiddenAll = false;
+            }
+            Check(hasInvalid && hasInquiry && hasNote && hasTax && hasEnd && foreignHiddenAll,
+                $"[DEMO-PRES] live spectator surfaces mid-turn invalid, inquiry, strategic note, action and end_turn with foreign privacy (count={actions.Count})");
+        }
+        finally
+        {
+            try { Directory.Delete(root, true); } catch { }
+        }
     }
 }

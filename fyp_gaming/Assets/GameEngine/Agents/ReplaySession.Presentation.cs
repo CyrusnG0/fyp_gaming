@@ -25,7 +25,8 @@ namespace LuanShi.Engine
 
         /// <summary>True when replay observed hash/outcome/scoreboard mismatch or unestablished rules.</summary>
         public bool HasMismatch
-            => _hasDivergence || (_finalReport != null && !_finalReport.RawExactMatch);
+            => _hasDivergence || _actionOutcomeMismatches > 0 || _observationHashMismatches > 0
+            || (_finalReport != null && !_finalReport.RawExactMatch);
 
         /// <summary>True when the recorded run stopped early or failed to complete its planned seasons.</summary>
         public bool StoppedEarlyInRecording
@@ -44,19 +45,48 @@ namespace LuanShi.Engine
             }
         }
 
-        /// <summary>Concise status distinguishing paused, completed, stopped early and replay mismatch.</summary>
+        private string MismatchDetailSummary()
+        {
+            var bits = new List<string>(2);
+            if (_actionOutcomeMismatches > 0)
+                bits.Add(_actionOutcomeMismatches == 1
+                    ? "1 action-outcome mismatch"
+                    : $"{_actionOutcomeMismatches} action-outcome mismatches");
+            if (_observationHashMismatches > 0)
+                bits.Add(_observationHashMismatches == 1
+                    ? "1 obs hash mismatch"
+                    : $"{_observationHashMismatches} obs hash mismatches");
+            return bits.Count > 0 ? string.Join(", ", bits) : "discrepancies found";
+        }
+
+        /// <summary>Concise status distinguishing paused, continuing/paused mismatch, stopped early, integrity, and clean completion.</summary>
         public string HonestStatusLabel
         {
             get
             {
-                if (_hasDivergence)
-                    return _isCompleted ? "Replay mismatch (discrepancies found)" : "Paused — replay mismatch";
+                bool runtimeMismatch = _hasDivergence || _actionOutcomeMismatches > 0 || _observationHashMismatches > 0;
+                if (runtimeMismatch)
+                {
+                    string detail = MismatchDetailSummary();
+                    if (_isCompleted) return $"Replay mismatch ({detail})";
+                    return _state == ReplayState.Playing
+                        ? $"Continuing — replay mismatch ({detail})"
+                        : $"Paused — replay mismatch ({detail})";
+                }
                 if (_isCompleted)
                 {
                     if (_finalReport != null && !_finalReport.RawExactMatch)
                         return "Replay mismatch (discrepancies found)";
-                    if (StoppedEarlyInRecording)
-                        return "Stopped early (incomplete run)";
+                    bool stoppedEarly = StoppedEarlyInRecording;
+                    bool integrityVerified = _bundle?.Bootstrap != null && _bundle.Bootstrap.SnapshotIntegrityVerified;
+                    if (stoppedEarly)
+                    {
+                        if (_providerFailuresReplayed > 0 || _invalidResponsesReplayed > 0)
+                            return "Stopped early (incomplete run; with turn/provider errors)";
+                        return integrityVerified
+                            ? "Recorded segment matched — stopped early (incomplete run)"
+                            : "Recorded segment matched — stopped early (snapshot integrity not verified)";
+                    }
                     if (_providerFailuresReplayed > 0 || _invalidResponsesReplayed > 0)
                     {
                         var errBits = new List<string>();
@@ -69,6 +99,8 @@ namespace LuanShi.Engine
                         string seasonTag = spl > 0 ? $"Reached {sp}/{spl} seasons" : "Reached end";
                         return $"{seasonTag} — NOT clean ({string.Join(", ", errBits)})";
                     }
+                    if (!integrityVerified)
+                        return "Recorded segment matched (snapshot integrity not verified)";
                     return "Completed (verified clean match)";
                 }
                 if (_state == ReplayState.Playing) return "Playing";

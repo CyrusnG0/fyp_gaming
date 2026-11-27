@@ -433,6 +433,11 @@ namespace LuanShi.Playground
             var sim = new ReplaySession(simBundle, BuildCorridor(11));
             SetupReplayCorridorUnits(sim.Engine);
             sim.Engine.State.RequireVisibleMarchRoutes = sharedEngineRule;
+            sim.Engine.State.RequireAssaultTroopRatio = false;
+            string fullBootstrapJson = includeInitialWorldRule
+                ? ReplayBootstrap.BuildJson(sim.Engine, 12345, ReplayLoader.VerifiedDemoRunId,
+                    new LlmConfig { SpatialContext = new SpatialContextOptions { Level = SpatialDetailLevel.Rich } }, "rev", "spectator", 1)
+                : null;
             int tok = sim.Engine.BeginSeatTurn("seat-0");
 
             string h1 = ComputeObsHash(sim.Engine.Observe("seat-0"));
@@ -484,12 +489,10 @@ namespace LuanShi.Playground
                 + ScoreJson(wei) + "," + ScoreJson(shu) + "]}]}");
 
             File.WriteAllText(bootPath,
-                "{\"schema\":\"luanshi-replay-bootstrap/1\",\"run_id\":\"" + ReplayLoader.VerifiedDemoRunId + "\""
-                + ",\"features\":{\"visible_march_routes\":true}"
-                + (includeInitialWorldRule
-                    ? ",\"initial_world\":{\"require_visible_march_routes\":" + (sharedEngineRule ? "true" : "false") + ",\"require_assault_troop_ratio\":false}"
-                    : ",\"initial_world\":{\"season\":1}")
-                + "}");
+                includeInitialWorldRule
+                    ? fullBootstrapJson
+                    : "{\"schema\":\"luanshi-replay-bootstrap/1\",\"run_id\":\"" + ReplayLoader.VerifiedDemoRunId + "\""
+                      + ",\"features\":{\"visible_march_routes\":true},\"initial_world\":{\"season\":1}}");
 
             string humanCmdJson = "{\"type\":\"march\",\"target_id\":\"cav-replay\",\"param_a\":5,\"param_b\":0,\"controller_type\":\"human\"}";
             string llmRaw = "{\"type\":\"march\",\"target_id\":\"cav-llm\",\"param_a\":2,\"param_b\":0}";

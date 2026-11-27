@@ -293,6 +293,52 @@ namespace LuanShi.Engine
             // Opt-in experiment only: what the model chose, host-measured timing and command points.
             string deliberationEvent = TakeDeliberationEvent(flight, parseOk, commandJson, resultOk,
                 inquiryTool);
+
+            bool isProviderFailure = response == null || response.Error != LlmErrorKind.None;
+            bool isCancelled = response != null && response.Error == LlmErrorKind.Cancelled;
+            bool isEmpty = !parseOk && !isProviderFailure && string.IsNullOrWhiteSpace(response?.Text);
+            bool isNote = string.IsNullOrEmpty(inquiryTool) && commandJson == null
+                && (string.Equals(LastResult, "note saved", StringComparison.Ordinal)
+                    || (LastResult != null && (LastResult.StartsWith("invalid note", StringComparison.Ordinal)
+                        || LastResult.StartsWith("strategic note storage", StringComparison.Ordinal))));
+            bool isEndTurn = string.IsNullOrEmpty(inquiryTool) && string.Equals(LastResult, "end_turn", StringComparison.Ordinal);
+
+            StepRecorded?.Invoke(new LlmRunnerStepEvent
+            {
+                Season = flight.Season,
+                RequestIndex = flight.RequestIndex,
+                SeatId = _seatId,
+                FactionName = _factionName,
+                PersonaId = CurrentPersonaId,
+                PromptVersion = flight.PromptVersion ?? PromptBuilder.ActivePromptVersion,
+                ObservationHash = flight.ObservationHash,
+                ObservationJsonChars = flight.ObservationJson != null ? (int?)flight.ObservationJson.Length : null,
+                SystemPrompt = LastSystemPrompt,
+                UserPrompt = LastUserPrompt,
+                PromptExcerpt = LastPromptExcerpt,
+                ResponseText = Limit(Redact(response?.Text), 2000),
+                ContextReportJson = ContextReportJsonForSeat(_seatId),
+                SpatialTruncationJson = flight.SpatialTruncation?.ToJson(),
+                ParseOk = parseOk,
+                CommandJson = commandJson,
+                ResultOk = resultOk,
+                ResultError = Redact(resultError),
+                InquiryTool = inquiryTool,
+                InquiryResultChars = inquiryResultChars,
+                IsStrategicNote = isNote,
+                IsEndTurn = isEndTurn,
+                IsProviderFailure = isProviderFailure,
+                IsCancelled = isCancelled,
+                IsEmptyResponse = isEmpty,
+                ErrorKind = response != null ? response.Error.ToString() : LlmErrorKind.Network.ToString(),
+                WrittenSummary = LastWrittenSummary,
+                WrittenReason = LastWrittenReason,
+                InputTokens = response?.InputTokens,
+                OutputTokens = response?.OutputTokens,
+                ReasoningTokens = response?.ReasoningTokens,
+                LatencyMs = response != null ? (int?)response.LatencyMs : null,
+            });
+
             if (_recorder == null) return;
             // The exact prompt and the full provider body are written to ignored run evidence.
             // Capture is best-effort and must never abort or alter the turn.

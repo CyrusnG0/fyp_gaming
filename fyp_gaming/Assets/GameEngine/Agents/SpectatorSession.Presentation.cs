@@ -7,6 +7,7 @@ namespace LuanShi.Engine
     {
         public const int MaxActionFeedEntries = 60;
         private readonly List<SpectatorActionEntry> _actionFeed = new List<SpectatorActionEntry>();
+        private readonly HashSet<string> _recordedRunnerStepKeys = new HashSet<string>(StringComparer.Ordinal);
         private int _actionFeedSeq;
 
         public IReadOnlyList<SpectatorActionEntry> ActionFeed => _actionFeed;
@@ -167,6 +168,111 @@ namespace LuanShi.Engine
             });
         }
 
+        internal void HandleRunnerStepRecorded(LlmRunnerStepEvent step)
+        {
+            if (step == null || !string.Equals(step.SeatId, _activeSeatId, StringComparison.Ordinal)) return;
+            if (step.IsCancelled || step.IsEndTurn) return;
+            // Game actions submitted through TurnHost.Submit are already recorded with before/after deltas.
+            bool isHostSubmittedAction = string.IsNullOrEmpty(step.InquiryTool) && !step.IsStrategicNote
+                && step.ParseOk && !string.IsNullOrEmpty(step.CommandJson) && step.ResultOk.HasValue;
+            if (isHostSubmittedAction) return;
+
+            string stepKey = $"{step.Season}:{step.SeatId}:{step.RequestIndex}";
+            _recordedRunnerStepKeys.Add(stepKey);
+
+            string plain;
+            string outcomeLabel;
+            string conseq;
+            if (!string.IsNullOrEmpty(step.InquiryTool))
+            {
+                plain = step.ParseOk ? $"Consulted {step.InquiryTool}" : "Invalid inquiry request";
+                outcomeLabel = !step.ParseOk
+                    ? $"Invalid inquiry ({step.ResultError ?? "invalid"})"
+                    : !string.IsNullOrEmpty(step.ResultError)
+                        ? $"Inquiry not answered ({step.ResultError})"
+                        : $"Answered ({step.InquiryResultChars ?? 0} chars; read-only)";
+                conseq = DemoActionDescriber.BuildConsequences(
+                    null, false, true, step.ParseOk, step.ResultOk ?? false, true, step.ResultError, step.SeatId,
+                    null, null, null, null, false, ResolveSeatName, ResolveCityName, ResolveArmyName);
+            }
+            else if (step.IsStrategicNote)
+            {
+                plain = step.ParseOk ? "Saved private strategic note" : "Invalid strategic note";
+                outcomeLabel = step.ParseOk
+                    ? "Note saved (private deliberation)"
+                    : $"Invalid note ({step.ResultError ?? "rejected"})";
+                conseq = "No game-state change (read-only inquiry or private note).";
+            }
+            else if (step.IsProviderFailure)
+            {
+                plain = $"Provider failure ({step.ErrorKind}): {step.ResultError ?? "transport error"}";
+                outcomeLabel = $"Provider failure ({step.ErrorKind})";
+                conseq = DemoActionDescriber.BuildConsequences(
+                    null, false, false, false, false, false, step.ResultError, step.SeatId,
+                    null, null, null, null, false, ResolveSeatName, ResolveCityName, ResolveArmyName,
+                    isProviderFailure: true);
+            }
+            else
+            {
+                plain = step.IsEmptyResponse ? "Empty model response" : "Invalid model reply";
+                outcomeLabel = step.IsEmptyResponse
+                    ? "Empty model response"
+                    : $"Invalid model reply ({step.ResultError ?? "parse failure"})";
+                conseq = DemoActionDescriber.BuildConsequences(
+                    null, false, false, false, false, false, step.ResultError, step.SeatId,
+                    null, null, null, null, false, ResolveSeatName, ResolveCityName, ResolveArmyName,
+                    isEmptyResponse: step.IsEmptyResponse);
+            }
+
+            var perSeat = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (_engine?.State?.Factions != null)
+            {
+                foreach (FactionState f in _engine.State.Factions)
+                {
+                    if (f == null || string.IsNullOrEmpty(f.SeatId)) continue;
+                    perSeat[f.SeatId] = string.Equals(f.SeatId, step.SeatId, StringComparison.Ordinal)
+                        ? conseq : DemoDisclosurePolicy.HiddenOpponentConsequence;
+                }
+            }
+
+            string facName = !string.IsNullOrEmpty(step.FactionName)
+                ? step.FactionName
+                : (ResolveSeatName(step.SeatId) ?? step.SeatId);
+
+            AppendFeedEntry(new SpectatorActionEntry
+            {
+                Sequence = ++_actionFeedSeq,
+                Season = step.Season,
+                RequestIndex = step.RequestIndex,
+                SeatId = step.SeatId,
+                FactionName = facName,
+                PersonaId = DemoDisclosurePolicy.FormatPersona(step.PersonaId),
+                PlainAction = plain,
+                CommandJson = step.CommandJson,
+                ParseOk = step.ParseOk,
+                ResultOk = step.ResultOk ?? (!step.IsProviderFailure && step.ParseOk && string.IsNullOrEmpty(step.ResultError)),
+                ResultRecorded = !step.IsProviderFailure,
+                OutcomeLabel = outcomeLabel,
+                WrittenSummary = step.WrittenSummary,
+                WrittenReason = step.WrittenReason,
+                ConsequencesSummary = conseq,
+                ConsequencesBySeat = perSeat,
+                PromptVersion = step.PromptVersion,
+                ObservationHash = step.ObservationHash,
+                ObservationJsonChars = step.ObservationJsonChars,
+                SystemPrompt = step.SystemPrompt,
+                UserPrompt = step.UserPrompt,
+                PromptExcerpt = step.PromptExcerpt,
+                ResponseText = step.ResponseText,
+                ContextReportJson = step.ContextReportJson,
+                SpatialTruncationJson = step.SpatialTruncationJson,
+                InputTokens = step.InputTokens,
+                OutputTokens = step.OutputTokens,
+                ReasoningTokens = step.ReasoningTokens,
+                LatencyMs = step.LatencyMs,
+            });
+        }
+
         private void RecordTerminalTurnEntry(SpectatorTurnRecord record, RunnerState runnerState)
         {
             if (record == null || _runner == null) return;
@@ -177,6 +283,7 @@ namespace LuanShi.Engine
                 || _runner.EndReason == EndReason.RequestTimeout
                 || _runner.EndReason == EndReason.TransportError;
             if (!isEndTurn && !isFailureOrInvalid) return;
+            if (!isEndTurn && _recordedRunnerStepKeys.Contains($"{record.Season}:{record.SeatId}:{record.Requests}")) return;
 
             string plain = isEndTurn
                 ? "Ended turn voluntarily"

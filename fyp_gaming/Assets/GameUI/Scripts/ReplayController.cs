@@ -90,7 +90,7 @@ namespace LuanShi
             _replaySession.OnEventReplayed += HandleReplayEvent;
             engine = _replaySession.Engine;
             jsonFeed.Clear();
-            _replayLastViewedSeat = "seat-0";
+            _replayLastViewedSeat = _replaySession.CurrentSeatId ?? SeatRotation.FirstSeat(engine.State);
             _demoPerspectiveSeat = null;
             _replaySyncedRequestIndex = -1;
             _replayFinalReportLogged = false;
@@ -177,7 +177,7 @@ namespace LuanShi
             string acting = _replaySession != null ? _replaySession.CurrentSeatId : null;
             if (!string.IsNullOrEmpty(acting)) _replayLastViewedSeat = acting;
             string fallback = !string.IsNullOrEmpty(_replayLastViewedSeat) ? _replayLastViewedSeat
-                : (!string.IsNullOrEmpty(currentSeat) ? currentSeat : "seat-0");
+                : (!string.IsNullOrEmpty(currentSeat) ? currentSeat : SeatRotation.FirstSeat(engine.State));
             currentSeat = EffectiveDemoSeat(!string.IsNullOrEmpty(acting) ? acting : fallback);
             RebuildReplayBottomFeed();
             RefreshObservation();

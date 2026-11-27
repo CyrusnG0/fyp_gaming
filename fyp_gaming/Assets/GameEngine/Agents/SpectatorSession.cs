@@ -218,6 +218,7 @@ namespace LuanShi.Engine
         {
             _engine = engine ?? throw new ArgumentNullException(nameof(engine));
             _runner = runner ?? throw new ArgumentNullException(nameof(runner));
+            _runner.StepRecorded += HandleRunnerStepRecorded;
             if (seasonsToPlay < 0) throw new ArgumentOutOfRangeException(nameof(seasonsToPlay));
             _seasonsPlanned = seasonsToPlay;
             _seed = seed;

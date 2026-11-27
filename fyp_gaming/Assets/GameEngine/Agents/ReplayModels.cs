@@ -287,6 +287,14 @@ namespace LuanShi.Engine
         public string Note;
     }
 
+    public sealed class ReplaySeatComparisonScore
+    {
+        public string SeatId;
+        public string Faction;
+        public ReplaySeatScore ActualScore;
+        public ReplaySeatScore ExpectedScore;
+    }
+
     public sealed class ReplayComparisonReport
     {
         public string RunId;
@@ -364,7 +372,11 @@ namespace LuanShi.Engine
         public bool? EstablishedAssaultTroopRatio;
         public string AssaultTroopRatioRuleNote;
         public bool RawExactMatch;
-        public bool ExactVerificationPassed => RawExactMatch;
+        public bool SnapshotIntegrityVerified;
+        public string SnapshotIntegrityStatus;
+        public IReadOnlyList<ReplaySeatComparisonScore> SeatScores;
+        public bool FullyVerifiedPass => RawExactMatch && !IsIncompleteRun && SnapshotIntegrityVerified;
+        public bool ExactVerificationPassed => FullyVerifiedPass;
 
         public ReplaySeatScore WeiExpectedScore;
         public ReplaySeatScore ShuExpectedScore;
