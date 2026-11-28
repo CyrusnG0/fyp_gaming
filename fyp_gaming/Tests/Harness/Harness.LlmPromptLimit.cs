@@ -67,6 +67,7 @@ internal static partial class Harness
             // Reasons are as long as a real model's (a few hundred characters), so history and durable
             // memory grow the way they did in the live match.
             int call = ++_replies;
+            if (EndTurnOnly) return "{\"type\":\"end_turn\"}";
             if (NoteChars > 0 && seat == "seat-0" && !_noteSent)
             {
                 _noteSent = true;
@@ -96,6 +97,8 @@ internal static partial class Harness
         public int NoteChars;
         /// <summary>When set, each seat sends one diplomatic message per turn.</summary>
         public bool Messages;
+        /// <summary>When set, every reply ends the turn, so each seat sends exactly one request per season.</summary>
+        public bool EndTurnOnly;
     }
 
     private static GameEngine BuildLateGameEngine(int armiesPerSeat)
@@ -135,6 +138,11 @@ internal static partial class Harness
         + "\"spatial_level\":\"rich\",\"max_requests_per_turn\":8,\"max_actions_per_turn\":5,"
         + "\"max_invalid_per_turn\":3,\"max_total_requests\":400,\"max_output_tokens\":8000";
 
+    /// <summary>Test switches for RunLongMatch: drop spatial context, and adjust the engine before the match.</summary>
+    private static bool LongMatchSpatialOff;
+    private static Action<GameEngine, LlmConfig> LongMatchEngineHook;
+    private static bool LongMatchEndTurnOnly;
+
     private static LongMatchResult RunLongMatch(string extraConfig, int seasons, int armiesPerSeat, int preloadedMemories = 0,
         int noteChars = 0, bool messages = false)
     {
@@ -142,10 +150,13 @@ internal static partial class Harness
         try
         {
             string path = Path.Combine(dir, "cfg.json");
-            File.WriteAllText(path, "{" + LongMatchFeatures + (extraConfig.Length > 0 ? "," + extraConfig : "") + "}");
+            string features = LongMatchSpatialOff
+                ? LongMatchFeatures.Replace("\"spatial_level\":\"rich\"", "\"spatial_level\":\"off\"") : LongMatchFeatures;
+            File.WriteAllText(path, "{" + features + (extraConfig.Length > 0 ? "," + extraConfig : "") + "}");
             LlmConfig cfg = LlmConfig.LoadFromFile(path);
             GameEngine engine = BuildLateGameEngine(armiesPerSeat);
-            var fake = new GrowthTransport { NoteChars = noteChars, Messages = messages };
+            LongMatchEngineHook?.Invoke(engine, cfg);
+            var fake = new GrowthTransport { NoteChars = noteChars, Messages = messages, EndTurnOnly = LongMatchEndTurnOnly };
             var memoryStore = new LocalLlmMemoryStore(Path.Combine(dir, "mem"));
             // Durable memory a long match has already accumulated: bounded by the retriever to 3000 chars.
             for (int i = 0; i < preloadedMemories; i++)

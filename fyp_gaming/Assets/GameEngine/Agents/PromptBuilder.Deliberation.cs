@@ -185,7 +185,7 @@ namespace LuanShi.Engine
             for (int armies = totalArmies - 1; armies >= 0; armies--)
             {
                 string candidate = Build(observation, options, recentHistory, requestsLeft, actionsLeft,
-                    version, MovementOptionsText(movement, 1, armies), memories, inquiryResult, persona,
+                    version, MovementOptionsText(DestinationsFirst(movement), 1, armies), memories, inquiryResult, persona,
                     attackNotice, null, note);
                 if (sysLen + candidate.Length <= MaxPromptChars) return candidate;
             }

@@ -81,6 +81,7 @@ internal static partial class Harness
         if (args != null && Array.IndexOf(args, "--only-prompt-limit") >= 0)
         {
             RunLlmPromptLimit();
+            RunPromptLimitArmyBoundary();
             Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;
         }

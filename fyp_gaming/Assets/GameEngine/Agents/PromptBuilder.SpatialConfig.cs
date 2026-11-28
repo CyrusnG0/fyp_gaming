@@ -177,9 +177,11 @@ namespace LuanShi.Engine
 
             int totalArmies = view.Armies == null ? 0 : view.Armies.Count;
             int[] zeroCaps = SpatialTruncationSteps[3];
+            MovementView sectionDestinationsFirst = DestinationsFirst(view);
             for (int armies = totalArmies; armies >= 0; armies--)
             {
-                string one = AssembleSpatialSection(opts, view, zeroCaps, false, 0, 1, armies,
+                string one = AssembleSpatialSection(opts, armies == totalArmies ? view : sectionDestinationsFirst,
+                    zeroCaps, false, 0, 1, armies,
                     "section_char_limit", out report);
                 if (one.Length <= maxSectionChars) return one;
             }
@@ -399,20 +401,24 @@ namespace LuanShi.Engine
             {
                 // Armies may be left out, never all of them: one option per remaining army is the floor.
                 string smallest = null;
+                MovementView destinationsFirst = DestinationsFirst(movement);
                 for (int armies = totalArmies; armies >= 1; armies--)
                 {
                     smallest = BuildSpatialCandidate(opts, observation, options, recentHistory, requestsLeft,
-                        actionsLeft, movement, spatial, version, sysLen, charLimit, memories, inquiryResult,
+                        actionsLeft, armies == totalArmies ? movement : destinationsFirst, spatial, version, sysLen,
+                        charLimit, memories, inquiryResult,
                         persona, attackNotice, retained, note, zeroCaps, false, 0, 1, armies,
                         "provider_char_limit", out report);
                     if (sysLen + smallest.Length <= charLimit) return smallest;
                 }
                 return smallest;
             }
+            MovementView firstWithDestinations = DestinationsFirst(movement);
             for (int armies = totalArmies; armies >= 0; armies--)
             {
                 string one = BuildSpatialCandidate(opts, observation, options, recentHistory, requestsLeft,
-                    actionsLeft, movement, spatial, version, sysLen, charLimit, memories, inquiryResult,
+                    actionsLeft, armies == totalArmies ? movement : firstWithDestinations, spatial, version, sysLen,
+                    charLimit, memories, inquiryResult,
                     persona, attackNotice, retained, note, zeroCaps, false, 0, 1, armies,
                     "provider_char_limit", out report);
                 if (sysLen + one.Length <= charLimit) return one;

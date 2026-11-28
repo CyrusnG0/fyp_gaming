@@ -81,9 +81,10 @@ namespace LuanShi.Engine
             // Armies may be left out (the section counts them), never all of them.
             int armies = movement.Armies == null ? 0 : movement.Armies.Count;
             string smallest = null;
+            MovementView destinationsFirst = DestinationsFirst(movement);
             for (int count = armies - 1; count >= 1; count--)
             {
-                smallest = Render(leanest, MovementOptionsText(movement, 1, count), null);
+                smallest = Render(leanest, MovementOptionsText(destinationsFirst, 1, count), null);
                 if (Fits(smallest)) return smallest;
             }
             // Not even one army fits: return the floor over the limit so the runner fails closed.

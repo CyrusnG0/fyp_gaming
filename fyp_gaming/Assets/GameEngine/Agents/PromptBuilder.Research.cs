@@ -374,7 +374,7 @@ namespace LuanShi.Engine
             int totalArmies = movement.Armies == null ? 0 : movement.Armies.Count;
             for (int armies = totalArmies - 1; armies >= 0; armies--)
             {
-                string candidate = Render(MovementOptionsText(movement, 1, armies), null, note);
+                string candidate = Render(MovementOptionsText(DestinationsFirst(movement), 1, armies), null, note);
                 if (Fits(candidate)) return candidate;
             }
             for (int armies = totalArmies - 1; armies >= 0; armies--)

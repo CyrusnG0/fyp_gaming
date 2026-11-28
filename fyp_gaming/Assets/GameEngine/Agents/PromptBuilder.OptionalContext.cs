@@ -105,6 +105,30 @@ namespace LuanShi.Engine
             return sb.ToString();
         }
 
+        /// <summary>
+        /// The same view with armies that have at least one offered destination first (stable). Army
+        /// trimming keeps the first N armies, so without this a leading army that offers nothing (already
+        /// marched, blocked) would use up the last remaining slot and leave the prompt with no destination.
+        /// Returns the view itself when nothing needs reordering, so untrimmed output never changes.
+        /// </summary>
+        private static MovementView DestinationsFirst(MovementView view)
+        {
+            if (view == null || view.Armies == null || view.Armies.Count < 2) return view;
+            bool Offers(ArmyMovePlan a) => a != null && a.Options != null && a.Options.Count > 0;
+            if (Offers(view.Armies[0])) return view;
+            var withDestinations = new List<ArmyMovePlan>();
+            var without = new List<ArmyMovePlan>();
+            foreach (ArmyMovePlan army in view.Armies) (Offers(army) ? withDestinations : without).Add(army);
+            if (withDestinations.Count == 0) return view;
+            withDestinations.AddRange(without);
+            return new MovementView
+            {
+                SeatId = view.SeatId, Season = view.Season, CommandPoints = view.CommandPoints,
+                MarchOrderCost = view.MarchOrderCost, Armies = withDestinations,
+                SpatialContext = view.SpatialContext,
+            };
+        }
+
         /// <summary>True when the bounded prompt carries every legal march option of every army.</summary>
         private static bool MovementComplete(SpatialTruncationReport report)
             => report == null || (report.MoveOptionsDropped == 0 && report.ArmiesDropped == 0);
