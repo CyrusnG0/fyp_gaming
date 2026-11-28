@@ -460,11 +460,11 @@ namespace LuanShi.Engine
             else
             {
                 SpatialTruncationReport spatialReport = null;
-                string BuildLegacyUser(string noteForPrompt)
+                string BuildLegacyUser(string noteForPrompt, int limit)
                     => _config.EnableGarrisonConversion || actionReference || unitTypes
                     ? PromptBuilder.UserPromptWithFinalBudget(observation, options, _history,
                         requestsLeft, actionsLeft, movement, spatialOn ? movement.SpatialContext : null,
-                        spatialOn ? spatialOpts : null, promptLimit, promptVersion, system.Length,
+                        spatialOn ? spatialOpts : null, limit, promptVersion, system.Length,
                         diplomacySection == null ? 0 : diplomacySection.Length,
                         relevantMemories, inquiryResult, persona, attackOn, attacks,
                         noteForPrompt, earlierResults, out spatialReport)
@@ -472,7 +472,7 @@ namespace LuanShi.Engine
                     ? (spatialOn
                         ? PromptBuilder.UserPromptWithSpatial(observation, options, _history,
                             requestsLeft, actionsLeft, movement, movement.SpatialContext, spatialOpts,
-                            out spatialReport, promptLimit, relevantMemories, inquiryResult, inquiry,
+                            out spatialReport, limit, relevantMemories, inquiryResult, inquiry,
                             persona, attackOn, attacks, noteForPrompt, earlierResults, deliberation,
                             research)
                         : PromptBuilder.UserPrompt(observation, options, _history,
@@ -482,22 +482,20 @@ namespace LuanShi.Engine
                     : PromptBuilder.UserPrompt(observation, options, _history,
                         requestsLeft, actionsLeft, relevantMemories, inquiryResult,
                         inquiry, persona, research);
-                user = BuildLegacyUser(strategicNote);
-                // The builders trim the note out (never partly) when the prompt is over its budget. A
-                // note that cannot fit must not fail the turn on its own: build again without it.
+                user = BuildLegacyUser(strategicNote, promptLimit);
                 int diplomacyChars = diplomacySection == null ? 0 : diplomacySection.Length;
                 if (!string.IsNullOrEmpty(strategicNote)
-                    && system.Length + user.Length + diplomacyChars > promptLimit)
-                    user = BuildLegacyUser(null);
-                if (!string.IsNullOrEmpty(strategicNote)
-                    && user.IndexOf(PromptBuilder.StrategicNoteBeginMarker, StringComparison.Ordinal) < 0)
+                    && (system.Length + user.Length + diplomacyChars > promptLimit
+                        || user.IndexOf(PromptBuilder.StrategicNoteBeginMarker, StringComparison.Ordinal) < 0))
                 {
-                    // Say so in the prompt, when the statement itself fits; the omission is always
-                    // recorded here either way.
+                    // The saved note is carried whole or not at all. When it is not, the system prompt
+                    // promises a notice, so the notice is mandatory: room for it is reserved from the
+                    // budget-aware builders, and a prompt that still cannot hold it fails closed at the
+                    // size check below instead of being sent without the disclosure.
+                    string notice = PromptBuilder.StrategicNoteOmittedSection(strategicNote.Length);
                     LastNoteOmittedChars = strategicNote.Length;
-                    string withNotice = PromptBuilder.InsertBeforeCandidates(user,
-                        PromptBuilder.StrategicNoteOmittedSection(strategicNote.Length));
-                    if (system.Length + withNotice.Length + diplomacyChars <= promptLimit) user = withNotice;
+                    user = PromptBuilder.InsertBeforeCandidates(
+                        BuildLegacyUser(null, promptLimit - notice.Length), notice);
                 }
                 LastSpatialTruncation = spatialReport;
                 LastSpatialSeatId = _seatId;

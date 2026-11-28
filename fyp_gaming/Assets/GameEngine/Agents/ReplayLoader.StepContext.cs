@@ -88,12 +88,23 @@ namespace LuanShi.Engine
                                 nextForSeat.UserPrompt,
                                 PromptBuilder.StrategicNoteBeginMarker,
                                 PromptBuilder.StrategicNoteEndMarker);
+                            // Delivered only if the exact prompt carries this note's text. A different
+                            // block (not this note) is unknown, never "carried". A recorded prompt with
+                            // no note block at all did not deliver it, whether or not it said so (older
+                            // recordings dropped the note silently).
+                            bool hasBlock = nextForSeat.UserPrompt.IndexOf(PromptBuilder.StrategicNoteBeginMarker,
+                                StringComparison.Ordinal) >= 0;
                             if (!string.IsNullOrEmpty(extractedNote))
                             {
-                                cur.LinkedNoteInNextPrompt = true;
-                                cur.LinkedNextRequestNumber = nextNum;
+                                if (string.IsNullOrEmpty(cur.RecordedNoteText)
+                                    || string.Equals(SanitizePromptText(extractedNote), cur.RecordedNoteText, StringComparison.Ordinal))
+                                {
+                                    cur.LinkedNoteInNextPrompt = true;
+                                    cur.LinkedNextRequestNumber = nextNum;
+                                }
                             }
-                            else if (IsNoteSectionTruncated(nextForSeat.ContextReportJson)
+                            else if (!hasBlock
+                                     || IsNoteSectionTruncated(nextForSeat.ContextReportJson)
                                      || nextForSeat.UserPrompt.IndexOf(PromptBuilder.StrategicNoteOmittedMarker,
                                          StringComparison.Ordinal) >= 0)
                             {
