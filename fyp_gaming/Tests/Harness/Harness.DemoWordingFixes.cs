@@ -10,6 +10,7 @@ internal static partial class Harness
     {
         TestInquiryAndInvalidReplyDistinctionAndModelLabel();
         TestNeutralOccupationVsSiegeAndFallbackNeutralWording();
+        TestCityCaptureActionLinkageAndMissingEvidenceRegressions();
         TestHistoricalRunWordingAndOutcomePreservation();
     }
 
