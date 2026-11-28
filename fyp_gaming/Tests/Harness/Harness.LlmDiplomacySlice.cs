@@ -493,7 +493,7 @@ internal static partial class Harness
                 DipCheck(onSystem == baseText + PromptBuilder.DiplomacyAddendum()
                    && offSystem == baseText
                    && offVersion == forced
-                   && onVersion == forced + "+diplomacy"
+                   && onVersion == forced + PromptBuilder.DiplomacyVersionSuffix
                    && PromptBuilder.IsDiplomacyPromptVersion(onVersion),
                     "under the " + forced + " override an enabled config still gets the addendum and a "
                     + "diplomacy marker, while the feature-off bytes stay unchanged");

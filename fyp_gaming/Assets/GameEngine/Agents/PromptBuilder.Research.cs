@@ -209,9 +209,7 @@ namespace LuanShi.Engine
             // +actions-1 sits between +diplomacy and the garrison suffix, so it is next to go.
             if (version.EndsWith(ActionReferenceVersionSuffix, StringComparison.Ordinal))
                 version = version.Substring(0, version.Length - ActionReferenceVersionSuffix.Length);
-            const string dipSuffix = "+diplomacy";
-            if (version.EndsWith(dipSuffix, StringComparison.Ordinal))
-                version = version.Substring(0, version.Length - dipSuffix.Length);
+            version = StripDiplomacySuffix(version);
             const string spatialSuffix = "+spatial";
             if (version.EndsWith(spatialSuffix, StringComparison.Ordinal))
                 version = version.Substring(0, version.Length - spatialSuffix.Length);

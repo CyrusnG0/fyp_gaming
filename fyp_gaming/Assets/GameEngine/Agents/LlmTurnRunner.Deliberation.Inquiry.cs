@@ -72,6 +72,7 @@ namespace LuanShi.Engine
             if (!dispatch.Ok)
             {
                 _deliberationLedger.Cancel(admission.ReservationId, DeliberationCancelReason.Aborted);
+                LastResult = "inquiry dispatch denied: " + dispatch.Code;
                 FinishFailed("deliberation inquiry dispatch denied: " + dispatch.Code,
                     EndReason.DispatchDenied);
                 SetDeliberationEvent("inquiry", request.ToolName, "dispatch_denied:" + dispatch.Code,

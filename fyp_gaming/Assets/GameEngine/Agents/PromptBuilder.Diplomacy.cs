@@ -32,6 +32,30 @@ namespace LuanShi.Engine
         /// </summary>
         public const string LegacyDiplomacyPromptVersion = "demo-slice-9-diplomacy-1";
 
+        /// <summary>
+        /// Version suffix written when diplomacy is combined with other features. Revision 2 (the
+        /// top-level offer-note wording) changed the system prompt without changing the base version,
+        /// so combined recordings carry this suffix to tell them from older ones.
+        /// </summary>
+        public const string DiplomacyVersionSuffix = "+diplomacy-2";
+
+        /// <summary>
+        /// The suffix older combined recordings carry (revision 1 wording). Still recognised on replay;
+        /// nothing new is written with it.
+        /// </summary>
+        public const string LegacyDiplomacyVersionSuffix = "+diplomacy";
+
+        /// <summary>Removes a trailing diplomacy suffix (either revision); anything else is returned as is.</summary>
+        internal static string StripDiplomacySuffix(string version)
+        {
+            if (string.IsNullOrEmpty(version)) return version;
+            if (version.EndsWith(DiplomacyVersionSuffix, StringComparison.Ordinal))
+                return version.Substring(0, version.Length - DiplomacyVersionSuffix.Length);
+            if (version.EndsWith(LegacyDiplomacyVersionSuffix, StringComparison.Ordinal))
+                return version.Substring(0, version.Length - LegacyDiplomacyVersionSuffix.Length);
+            return version;
+        }
+
         /// <summary>Delimiters around the bounded, neutralised player-written messages and notes.</summary>
         public const string DiplomacyMessagesBeginMarker = "<<<BEGIN_UNTRUSTED_DIPLOMACY>>>";
         public const string DiplomacyMessagesEndMarker = "<<<END_UNTRUSTED_DIPLOMACY>>>";
@@ -119,9 +143,10 @@ namespace LuanShi.Engine
             version = StripActionReferenceSuffix(version);
             if (string.Equals(version, DiplomacyPromptVersion, StringComparison.Ordinal)
                 || string.Equals(version, LegacyDiplomacyPromptVersion, StringComparison.Ordinal)) return true;
-            const string suffix = "+diplomacy";
-            return version.Length > suffix.Length
-                && version.EndsWith(suffix, StringComparison.Ordinal);
+            return (version.Length > DiplomacyVersionSuffix.Length
+                    && version.EndsWith(DiplomacyVersionSuffix, StringComparison.Ordinal))
+                || (version.Length > LegacyDiplomacyVersionSuffix.Length
+                    && version.EndsWith(LegacyDiplomacyVersionSuffix, StringComparison.Ordinal));
         }
 
         public static string CombinedVersionFor(bool planning, bool inquiry, LlmPersona persona,
@@ -130,7 +155,7 @@ namespace LuanShi.Engine
             string baseVersion = CombinedVersionFor(planning, inquiry, persona, attack, deliberation,
                 rich, research, spatial);
             if (!diplomacy) return baseVersion;
-            return baseVersion == PromptVersion ? DiplomacyPromptVersion : baseVersion + "+diplomacy";
+            return baseVersion == PromptVersion ? DiplomacyPromptVersion : baseVersion + DiplomacyVersionSuffix;
         }
 
         public static string CombinedSystemPromptFor(bool planning, bool inquiry, LlmPersona persona,

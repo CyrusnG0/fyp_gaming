@@ -57,7 +57,7 @@ namespace LuanShi.Engine
                 int cmdInf = _finalReport != null ? _finalReport.CommandInferredMatched : 0;
                 int cmdCount = _finalReport != null ? _finalReport.CommandInferredCount : 0;
                 int unverified = _finalReport != null ? _finalReport.UnverifiedSceneSetupCount : 0;
-                sb.AppendLine($"Obs: {_observationHashesMatched}/{_totalRequests}  |  Accepted: {_acceptedActionsReplayed}/{_expectedAcceptedActions} (Rej: {_rejectedActionsReplayed}/{_expectedRejectedActions}, Mismatch: {_actionOutcomeMismatches})  |  Positions: {dirObs}/{dirCount} obs, {cmdInf}/{cmdCount} cmd-inferred, {unverified} unverified (fog/setup)");
+                sb.AppendLine($"Obs: {_observationHashesMatched}/{_totalRequests}  |  Accepted: {_acceptedActionsReplayed}/{_expectedAcceptedActions} (Engine rejected: {_engineRejectionsReplayed}/{_expectedEngineRejections}, Invalid/empty reply: {_invalidResponsesReplayed}/{_expectedInvalidResponses}, Provider failure: {_providerFailuresReplayed}/{_expectedProviderFailures}, Mismatch: {_actionOutcomeMismatches})  |  Positions: {dirObs}/{dirCount} obs, {cmdInf}/{cmdCount} cmd-inferred, {unverified} unverified (fog/setup)");
             }
             return sb.ToString().TrimEnd();
         }

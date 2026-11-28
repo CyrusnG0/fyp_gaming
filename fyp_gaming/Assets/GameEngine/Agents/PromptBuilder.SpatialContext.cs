@@ -56,9 +56,7 @@ namespace LuanShi.Engine
         {
             if (string.IsNullOrEmpty(version)) return false;
             version = StripActionReferenceSuffix(version);
-            const string dipSuffix = "+diplomacy";
-            if (version.EndsWith(dipSuffix, StringComparison.Ordinal))
-                version = version.Substring(0, version.Length - dipSuffix.Length);
+            version = StripDiplomacySuffix(version);
             if (string.Equals(version, SpatialContextPromptVersion, StringComparison.Ordinal)) return true;
             const string spatialSuffix = "+spatial";
             return version.Length > spatialSuffix.Length && version.EndsWith(spatialSuffix, StringComparison.Ordinal);

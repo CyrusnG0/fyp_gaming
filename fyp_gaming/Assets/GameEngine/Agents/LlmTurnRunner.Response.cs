@@ -286,6 +286,9 @@ namespace LuanShi.Engine
                 {
                     _deliberationLedger.Cancel(actionAdmission.ReservationId,
                         DeliberationCancelReason.Aborted);
+                    // This request's own result: without it LastResult keeps the previous request's
+                    // value (for example "note saved") and the step is recorded as that.
+                    LastResult = "action dispatch denied: " + actionDispatch.Code;
                     FinishFailed("deliberation action dispatch denied: " + actionDispatch.Code,
                         EndReason.DispatchDenied);
                     WriteRecord(flight, response, true, null, null, actionDispatch.Code);
