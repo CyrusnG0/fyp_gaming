@@ -145,7 +145,7 @@ namespace LuanShi
             if (lastEvt == null)
             {
                 DrawActionExplanationCard(x, y, width, height,
-                    "Opening state (0 actions replayed)",
+                    "Opening state (0 requests replayed)",
                     "Press Play or Step req to begin",
                     true,
                     DemoDisclosurePolicy.NoExplanationRecorded,
@@ -158,8 +158,8 @@ namespace LuanShi
             bool maskForeign = IsForeignSeatHiddenInView(lastEvt.SeatId);
             string persona = string.IsNullOrEmpty(lastEvt.PersonaId) ? "unknown" : lastEvt.PersonaId;
             string header = maskForeign
-                ? $"Last applied #{lastEvt.TotalRequestsIndex} · {lastEvt.Faction} (S{lastEvt.Season}) — opponent turn"
-                : $"Last applied #{lastEvt.TotalRequestsIndex} · {lastEvt.Faction} ({persona}, S{lastEvt.Season} R{lastEvt.RequestIndex}) · {lastEvt.PlainActionOrSummary()}";
+                ? $"Last step #{lastEvt.TotalRequestsIndex} · {lastEvt.Faction} (S{lastEvt.Season}) — opponent turn"
+                : $"Last step #{lastEvt.TotalRequestsIndex} · {lastEvt.Faction} ({persona}, S{lastEvt.Season} R{lastEvt.RequestIndex}) · {lastEvt.PlainActionOrSummary()}";
             string outcome = DemoDisclosurePolicy.ResolveCardOutcome(
                 maskForeign, lastEvt.ResultOk, lastEvt.OutcomeLabel, out bool displayOk);
             string explanation = maskForeign
@@ -255,7 +255,7 @@ namespace LuanShi
         {
             var feed = _replaySession != null ? _replaySession.EventFeed : null;
             int count = feed != null ? feed.Count : 0;
-            GUI.Label(new Rect(x, y, width, 16f), $"EVENT FEED ({count} applied — newest first):", uiSmall);
+            GUI.Label(new Rect(x, y, width, 16f), $"EVENT FEED ({count} replayed — newest first):", uiSmall);
             y += 17f;
             float viewH = Mathf.Max(20f, height - 17f);
 
@@ -295,7 +295,7 @@ namespace LuanShi
                 string conseq = evt.ConsequenceForPerspective(null);
                 string line3 = !string.IsNullOrEmpty(conseq)
                     ? conseq
-                    : (evt.HasRecordedExplanation ? "Explanation: " + evt.ExplanationOrNone() : "");
+                    : (evt.HasRecordedExplanation ? $"{DemoDisclosurePolicy.ExplanationLabel}: {evt.ExplanationOrNone()}" : "");
                 GUI.Label(new Rect(4f, rowY + 28f, rowW, 14f), EllipsizeToWidth(uiMonoTiny, line3, rowW), uiMonoTiny);
             }
 

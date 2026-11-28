@@ -42,8 +42,7 @@ namespace LuanShi.Engine
             var rec = CurrentRequestRecord;
             string seatId = rec != null ? rec.SeatId : seat;
             sb.AppendLine($"Current Turn: {seatId} ({CurrentPersonaId})");
-            string act = DescribeRequestAction(rec);
-            sb.AppendLine("Action: " + act);
+            sb.AppendLine(FormatSnapshotRequestLine(rec));
 
             if (_isCompleted)
             {
@@ -60,6 +59,17 @@ namespace LuanShi.Engine
                 sb.AppendLine($"Obs: {_observationHashesMatched}/{_totalRequests}  |  Accepted: {_acceptedActionsReplayed}/{_expectedAcceptedActions} (Engine rejected: {_engineRejectionsReplayed}/{_expectedEngineRejections}, Invalid/empty reply: {_invalidResponsesReplayed}/{_expectedInvalidResponses}, Provider failure: {_providerFailuresReplayed}/{_expectedProviderFailures}, Mismatch: {_actionOutcomeMismatches})  |  Positions: {dirObs}/{dirCount} obs, {cmdInf}/{cmdCount} cmd-inferred, {unverified} unverified (fog/setup)");
             }
             return sb.ToString().TrimEnd();
+        }
+
+        private static string FormatSnapshotRequestLine(ReplayRequestRecord rec)
+        {
+            string desc = DescribeRequestAction(rec);
+            if (rec == null) return "Action: " + desc;
+            if (!string.IsNullOrEmpty(rec.InquiryTool)) return "Inquiry: " + desc;
+            if (rec.IsStrategicNote) return "Note: " + desc;
+            if (rec.IsProviderFailure || rec.IsEmptyResponse || !rec.ParseOk)
+                return "Reply (not executed): " + desc;
+            return "Action: " + desc;
         }
 
         private void GenerateComparisonReport()

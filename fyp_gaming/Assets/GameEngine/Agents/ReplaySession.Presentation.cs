@@ -159,6 +159,8 @@ namespace LuanShi.Engine
         {
             if (isInquiry)
             {
+                if (!req.ParseOk)
+                    return $"Invalid inquiry ({req.ResultError ?? "invalid"}; 0 CP)";
                 if (!string.IsNullOrEmpty(req.ResultError))
                     return $"Read-only inquiry error ({req.ResultError}; 0 CP)";
                 return req.InquiryResultChars.HasValue
@@ -180,19 +182,63 @@ namespace LuanShi.Engine
                 : ("Rejected by engine: " + (replayedError ?? "invalid order"));
         }
 
+        /// <summary>
+        /// Formats an honest outcome label for the Evidence drawer, distinguishing recorded
+        /// inquiries, strategic notes, provider failures, empty/invalid replies, and executed orders.
+        /// </summary>
+        public static string FormatRequestOutcomeLabel(ReplayRequestRecord rec, ReplayFeedEvent appliedFeedEvent)
+        {
+            if (appliedFeedEvent != null)
+                return appliedFeedEvent.OutcomeLabel;
+            if (rec == null)
+                return "Outcome unrecorded";
+            if (!string.IsNullOrEmpty(rec.InquiryTool))
+            {
+                if (!rec.ParseOk)
+                    return $"Recorded: invalid inquiry ({rec.ResultError ?? "invalid"}; 0 CP)";
+                if (!string.IsNullOrEmpty(rec.ResultError))
+                    return $"Recorded: read-only inquiry error ({rec.ResultError}; 0 CP)";
+                return rec.InquiryResultChars.HasValue
+                    ? $"Recorded: read-only inquiry answered ({rec.InquiryResultChars.Value} chars; 0 CP)"
+                    : "Recorded: read-only inquiry (result size unavailable)";
+            }
+            if (rec.IsStrategicNote)
+            {
+                return rec.ParseOk && string.IsNullOrEmpty(rec.ResultError)
+                    ? "Recorded: saved private strategic note (0 CP)"
+                    : $"Recorded: invalid strategic note ({rec.ResultError ?? "rejected"})";
+            }
+            if (rec.IsProviderFailure)
+                return $"Recorded: provider failure ({rec.ErrorKind})";
+            if (rec.IsEmptyResponse)
+                return "Recorded: empty model response";
+            if (!rec.ParseOk)
+            {
+                string err = !string.IsNullOrEmpty(rec.ResultError) ? rec.ResultError : "parse failure";
+                return $"Recorded: invalid model reply (not executed; {err})";
+            }
+            if (!rec.ResultRecorded)
+                return "Outcome unrecorded";
+            return rec.ResultOk
+                ? "Recorded: accepted"
+                : "Recorded: rejected/failed";
+        }
+
         private string FormatPlainRequestAction(bool isInquiry, bool isNote, bool isEndTurn,
             ReplayRequestRecord req, ActionCommand parsedCmd, bool replayedParseOk, string fallbackSummary)
         {
             if (isInquiry)
             {
+                if (!req.ParseOk)
+                    return $"Invalid inquiry request (not an order): {req.ResultError ?? "invalid"}";
                 string qLbl = !string.IsNullOrEmpty(req.InquiryQuerySummary) ? req.InquiryQuerySummary : req.InquiryTool;
                 return $"Read-only inquiry (not an order): Consulted {qLbl}";
             }
             if (isNote)
-                return $"Saved private strategic note ({req.RecordedNoteText?.Length ?? 0} chars)";
+                return $"Saved private strategic note (not an order; {req.RecordedNoteText?.Length ?? 0} chars)";
             if (isEndTurn) return "Ended turn voluntarily";
             if (req.IsProviderFailure || req.IsEmptyResponse || !replayedParseOk || parsedCmd == null)
-                return req.IsStrategicNote ? "Invalid strategic note" : (!string.IsNullOrEmpty(fallbackSummary) ? fallbackSummary : DescribeRequestAction(req));
+                return req.IsStrategicNote ? "Invalid strategic note (not an order)" : (!string.IsNullOrEmpty(fallbackSummary) ? fallbackSummary : DescribeRequestAction(req));
             return DemoActionDescriber.DescribePlain(parsedCmd, ResolveSeatName, ResolveCityName, ResolveArmyName);
         }
 

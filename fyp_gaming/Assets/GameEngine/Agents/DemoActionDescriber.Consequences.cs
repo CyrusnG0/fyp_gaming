@@ -43,7 +43,7 @@ namespace LuanShi.Engine
 
             var parts = new List<string>();
             if (newEventsForViewer != null)
-                AppendEventConsequences(parts, newEventsForViewer, seatLabel, cityLabel, armyLabel);
+                AppendEventConsequences(parts, newEventsForViewer, seatLabel, cityLabel, armyLabel, cmd, beforeObs);
 
             if (cmd != null && beforeObs != null && afterObs != null
                 && string.Equals(beforeObs.SeatId, actorSeatId, StringComparison.Ordinal)
@@ -119,7 +119,8 @@ namespace LuanShi.Engine
         }
 
         private static void AppendEventConsequences(List<string> parts, IReadOnlyList<EventView> events,
-            Func<string, string> seatLabel, Func<string, string> cityLabel, Func<string, string> armyLabel)
+            Func<string, string> seatLabel, Func<string, string> cityLabel, Func<string, string> armyLabel,
+            ActionCommand cmd = null, Observation beforeObs = null)
         {
             for (int i = 0; i < events.Count; i++)
             {
@@ -213,8 +214,14 @@ namespace LuanShi.Engine
                     }
                     case "city_captured":
                     {
-                        string city = EntityText(Val(ev, "city_id"), cityLabel, "city");
-                        parts.Add($"City captured: {city}");
+                        string cityId = Val(ev, "city_id");
+                        string city = EntityText(cityId, cityLabel, "city");
+                        if (HasMatchingSiegeCapture(events, ev))
+                            parts.Add($"City captured after siege: {city}");
+                        else if (IsNeutralOccupationConfirmed(cmd, beforeObs, cityId))
+                            parts.Add($"Neutral city occupied (march, no siege): {city}");
+                        else
+                            parts.Add($"City control changed: {city}");
                         break;
                     }
                     case "watch_tower_captured":
@@ -270,6 +277,36 @@ namespace LuanShi.Engine
                     }
                 }
             }
+        }
+
+        internal static bool HasMatchingSiegeCapture(IReadOnlyList<EventView> events, EventView capEv)
+        {
+            if (events == null || capEv == null) return false;
+            string cityId = Val(capEv, "city_id");
+            if (string.IsNullOrEmpty(cityId)) return false;
+            for (int i = 0; i < events.Count; i++)
+            {
+                EventView s = events[i];
+                if (s == null || !string.Equals(s.EventType, "battle_siege", StringComparison.Ordinal)) continue;
+                if (!string.Equals(Val(s, "city_id"), cityId, StringComparison.Ordinal)) continue;
+                if (s.Season != capEv.Season) continue;
+                if (capEv.Seq > 0 && s.Seq > capEv.Seq) continue;
+                if (string.Equals(Val(s, "outcome"), "captured", StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool IsNeutralOccupationConfirmed(ActionCommand cmd, Observation beforeObs, string cityId)
+        {
+            if (cmd != null && string.Equals(cmd.Type, ActionType.March, StringComparison.Ordinal))
+                return true;
+            if (beforeObs != null && !string.IsNullOrEmpty(cityId))
+            {
+                CityView beforeCity = beforeObs.FindCity(cityId);
+                if (beforeCity != null && beforeCity.IsNeutral) return true;
+            }
+            return false;
         }
 
         private static bool HasKnownMetric(string s)

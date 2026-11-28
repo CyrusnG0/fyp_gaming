@@ -164,11 +164,8 @@ namespace LuanShi
                 bodyH = Mathf.Max(40f, bodyH - 22f);
             }
 
-            string outcomeText = isApplied && _replaySession.LastAppliedFeedEvent != null
-                ? _replaySession.LastAppliedFeedEvent.OutcomeLabel
-                : (rec.ResultRecorded
-                    ? (rec.ResultOk ? "Recorded: accepted" : (!rec.ParseOk ? "Recorded: invalid" : "Recorded: rejected/failed"))
-                    : "Outcome unrecorded");
+            string outcomeText = ReplaySession.FormatRequestOutcomeLabel(
+                rec, isApplied ? _replaySession.LastAppliedFeedEvent : null);
 
             string evidenceText = DemoEvidenceFormatter.FormatReplayEvidence(new ReplayEvidenceInput
             {

@@ -119,7 +119,7 @@ namespace LuanShi
                 $"{city.Name} ({owner}) — City",
                 OwnerColor(city.OwnerSeatId),
                 stats,
-                "City / garrison / siege events (viewed seat obs):",
+                "City / garrison / control events (viewed seat obs):",
                 recent);
         }
 

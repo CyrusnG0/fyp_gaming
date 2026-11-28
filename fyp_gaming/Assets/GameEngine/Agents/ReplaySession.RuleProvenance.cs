@@ -256,10 +256,26 @@ namespace LuanShi.Engine
                     ? "Empty model response"
                     : $"Empty model response (finish_reason={rec.FinishReason})";
             }
+            if (!string.IsNullOrEmpty(rec.InquiryTool))
+            {
+                if (!rec.ParseOk)
+                {
+                    string err = !string.IsNullOrEmpty(rec.ResultError) ? rec.ResultError : "invalid inquiry";
+                    return $"Invalid inquiry request (not an order; {err})";
+                }
+                string qLbl = !string.IsNullOrEmpty(rec.InquiryQuerySummary) ? rec.InquiryQuerySummary : rec.InquiryTool;
+                return $"Read-only inquiry (not an order): {qLbl}";
+            }
+            if (rec.IsStrategicNote)
+            {
+                return rec.ParseOk && string.IsNullOrEmpty(rec.ResultError)
+                    ? $"Saved private strategic note (not an order; {rec.RecordedNoteText?.Length ?? 0} chars)"
+                    : $"Invalid strategic note (not an order; {rec.ResultError ?? "rejected"})";
+            }
             if (!rec.ParseOk)
             {
-                if (!string.IsNullOrEmpty(rec.RawModelText)) return rec.RawModelText;
-                return !string.IsNullOrEmpty(rec.ResultError) ? $"Invalid model response: {rec.ResultError}" : "Invalid model response";
+                string reason = !string.IsNullOrEmpty(rec.ResultError) ? rec.ResultError : "parse failure";
+                return $"Invalid model reply (not an order; {reason})";
             }
             if (!string.IsNullOrEmpty(rec.RawModelText)) return rec.RawModelText;
             if (!string.IsNullOrEmpty(rec.CommandJson)) return rec.CommandJson;
@@ -340,7 +356,9 @@ namespace LuanShi.Engine
                 : (replayedParseOk
                     ? FormatActionSummary(parsed.Action.Type, parsed.Action.TargetId,
                         parsed.Action.ParamA, parsed.Action.ParamB, parsed.Action.Args)
-                    : DescribeRequestAction(req));
+                    : (!req.ParseOk || req.IsEmptyResponse
+                        ? DescribeRequestAction(req)
+                        : $"Invalid model reply (not an order; {parseError ?? "parse failure"})"));
         }
 
         private static string FormatActionSummary(string type, string targetId, int paramA, int paramB,

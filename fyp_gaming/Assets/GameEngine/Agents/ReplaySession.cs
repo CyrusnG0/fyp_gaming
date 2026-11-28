@@ -353,14 +353,16 @@ namespace LuanShi.Engine
             if (isInquiry)
             {
                 actType = req.InquiryTool;
-                actSummary = $"Inquiry: {req.InquiryTool}";
-                replayedOk = true;
+                actSummary = DescribeRequestAction(req);
+                replayedParseOk = req.ParseOk;
+                replayedOk = req.ParseOk && string.IsNullOrEmpty(req.ResultError);
             }
             else if (isNote)
             {
                 actType = "note";
-                actSummary = "Deliberation note";
-                replayedOk = true;
+                actSummary = DescribeRequestAction(req);
+                replayedParseOk = req.ParseOk;
+                replayedOk = req.ParseOk && string.IsNullOrEmpty(req.ResultError);
             }
             else
             {

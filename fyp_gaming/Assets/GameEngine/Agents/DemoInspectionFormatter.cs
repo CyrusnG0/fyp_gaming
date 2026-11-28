@@ -100,7 +100,9 @@ namespace LuanShi.Engine
                     case "city_captured":
                     {
                         string winner = Faction(Val(ev, "winner_seat_id") ?? ev.ActorSeatId, seatName);
-                        lines.Add($"S{ev.Season}: Captured by {winner}");
+                        lines.Add(DemoActionDescriber.HasMatchingSiegeCapture(obs.Events, ev)
+                            ? $"S{ev.Season}: Captured after siege by {winner}"
+                            : $"S{ev.Season}: Control taken by {winner}");
                         break;
                     }
                     case "land_reclaimed":
