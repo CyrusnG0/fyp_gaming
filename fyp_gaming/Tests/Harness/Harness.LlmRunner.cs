@@ -27,6 +27,7 @@ internal static partial class Harness
         RunLlmStaleResult();
         RunLlmLongNotes();
         RunLlmNoteOmissionBoundary();
+        RunLlmNoteDelivery();
         RunReplayNonAcceptedSummary();
         RunLlmPromptSafety();
         RunLlmProviderLenient();

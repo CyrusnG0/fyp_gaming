@@ -56,13 +56,13 @@ internal static partial class Harness
 
     private static string PlainBoundaryNote(int length) => new string('p', length);
 
-    private static BoundaryRun PlainBoundary(int length, bool record)
+    private static BoundaryRun PlainBoundary(int length, bool record, string noteJson = null)
     {
         GameEngine eng = BuildPaidShapeEngine(12345, "note-plain-boundary");
         var cfg = new LlmConfig { Provider = "fake", EnableDeliberation = true, MaxRequestsPerTurn = 6,
             MaxActionsPerTurn = 2, MaxInvalidPerTurn = 3, MaxTotalRequests = 30 };
         var fake = new FakeLlmTransport();
-        fake.EnqueueSuccess("{\"note\":\"" + PlainBoundaryNote(length) + "\"}");
+        fake.EnqueueSuccess("{\"note\":\"" + (noteJson ?? PlainBoundaryNote(length)) + "\"}");
         fake.EnqueueSuccess("{\"type\":\"end_turn\"}");
         fake.EnqueueSuccess("{\"type\":\"end_turn\"}");
         string root = record ? LlmTempDir("note-plain") : null;

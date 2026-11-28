@@ -72,7 +72,10 @@ namespace LuanShi.Engine
                 }
 
                 // Strategic note applies to the same seat's subsequent prompts until a newer valid note saves.
-                if (cur.IsStrategicNote && cur.NoteSavedOk)
+                // A note whose text or seat was not recorded cannot be matched to any later prompt, so its
+                // delivery stays unknown (neither flag set) rather than being guessed.
+                if (cur.IsStrategicNote && cur.NoteSavedOk
+                    && !string.IsNullOrEmpty(cur.SeatId) && !string.IsNullOrEmpty(cur.RecordedNoteText))
                 {
                     for (int j = i + 1; j < requests.Count; j++)
                     {
@@ -96,8 +99,8 @@ namespace LuanShi.Engine
                                 StringComparison.Ordinal) >= 0;
                             if (!string.IsNullOrEmpty(extractedNote))
                             {
-                                if (string.IsNullOrEmpty(cur.RecordedNoteText)
-                                    || string.Equals(SanitizePromptText(extractedNote), cur.RecordedNoteText, StringComparison.Ordinal))
+                                if (string.Equals(SanitizePromptText(extractedNote), cur.RecordedNoteText,
+                                        StringComparison.Ordinal))
                                 {
                                     cur.LinkedNoteInNextPrompt = true;
                                     cur.LinkedNextRequestNumber = nextNum;
