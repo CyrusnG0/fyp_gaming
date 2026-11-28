@@ -24,12 +24,20 @@ namespace LuanShi.Engine
         /// never confuse the two opt-in bundles.
         /// </summary>
         public const string DeliberationResearchPromptVersion =
-            "demo-slice-8-deliberation-research-2";
+            "demo-slice-8-deliberation-research-3";
         public const string LegacyDeliberationResearchPromptVersion =
             "demo-slice-8-deliberation-research-1";
+        /// <summary>
+        /// Revision 2: before the note-replacement guidance. Recordings made with it keep this identity
+        /// and are still read as the same family with the same (no assault-ratio) rule.
+        /// </summary>
+        public const string PreviousDeliberationResearchPromptVersion =
+            "demo-slice-8-deliberation-research-2";
 
-        public const string RichResearchPromptVersion = "demo-slice-8-rich-research-2";
+        public const string RichResearchPromptVersion = "demo-slice-8-rich-research-3";
         public const string LegacyRichResearchPromptVersion = "demo-slice-8-rich-research-1";
+        /// <summary>Revision 2 of the rich research identity (before the note-replacement guidance).</summary>
+        public const string PreviousRichResearchPromptVersion = "demo-slice-8-rich-research-2";
 
         /// <summary>
         /// Appended to the system prompt when research orders are enabled. Every number comes from
@@ -230,7 +238,9 @@ namespace LuanShi.Engine
                 || string.Equals(baseVer, LegacyResearchPromptVersion, StringComparison.Ordinal)
                 || string.Equals(baseVer, DeliberationResearchPromptVersion, StringComparison.Ordinal)
                 || string.Equals(baseVer, LegacyDeliberationResearchPromptVersion, StringComparison.Ordinal)
+                || string.Equals(baseVer, PreviousDeliberationResearchPromptVersion, StringComparison.Ordinal)
                 || string.Equals(baseVer, RichResearchPromptVersion, StringComparison.Ordinal)
+                || string.Equals(baseVer, PreviousRichResearchPromptVersion, StringComparison.Ordinal)
                 || string.Equals(baseVer, LegacyRichResearchPromptVersion, StringComparison.Ordinal);
         }
 
@@ -249,7 +259,9 @@ namespace LuanShi.Engine
             return string.Equals(baseVer, AttackPromptVersion, StringComparison.Ordinal)
                 || string.Equals(baseVer, ResearchPromptVersion, StringComparison.Ordinal)
                 || string.Equals(baseVer, DeliberationResearchPromptVersion, StringComparison.Ordinal)
-                || string.Equals(baseVer, RichResearchPromptVersion, StringComparison.Ordinal);
+                || string.Equals(baseVer, PreviousDeliberationResearchPromptVersion, StringComparison.Ordinal)
+                || string.Equals(baseVer, RichResearchPromptVersion, StringComparison.Ordinal)
+                || string.Equals(baseVer, PreviousRichResearchPromptVersion, StringComparison.Ordinal);
         }
 
         public static string CombinedSystemPromptFor(bool planning, bool inquiry, LlmPersona persona,

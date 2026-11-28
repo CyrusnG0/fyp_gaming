@@ -30,35 +30,64 @@ namespace LuanShi.Engine
             }
 
             spatialReport = null;
-            string Render(string moves, IReadOnlyList<string> earlier, string strategicNote)
-                => BuildUserPrompt(observation, options, history, requestsLeft, actionsLeft,
-                    version, moves, memories, inquiryResult, persona, attackNotice, earlier, strategicNote);
+            List<OptionalContext> levels = OptionalContextLevels(history, memories, retained);
+            string Render(OptionalContext level, string moves, string strategicNote)
+            {
+                string text = BuildUserPrompt(observation, options, level.History, requestsLeft, actionsLeft,
+                    version, moves, level.Memories, inquiryResult, persona, attackNotice, level.Retained,
+                    strategicNote);
+                return level.Notice == null ? text : InsertBeforeCandidates(text, level.Notice);
+            }
             bool Fits(string text) => systemChars + reservedUserChars + text.Length <= limit;
             string movementText = movement == null ? null : MovementOptionsText(movement);
-            string candidate = Render(movementText, retained, note);
-            if (Fits(candidate)) return candidate;
-            candidate = Render(movementText, null, note);
-            if (Fits(candidate)) return candidate;
-            candidate = Render(movementText, null, null);
-            if (Fits(candidate) || movement == null) return candidate;
 
+            // Order of what is given up: earlier retained results, long-term memory and older history
+            // (each named in the prompt), then the saved note (the caller then adds its own notice),
+            // and only then legal movement, which must still list every army with a legal option.
+            string candidate = null;
+            for (int variant = 0; variant < 2; variant++)
+            {
+                string variantNote = variant == 0 ? note : null;
+                if (variant == 0 && string.IsNullOrEmpty(note)) continue;
+                // With the note gone the historical order also drops retained results first.
+                int start = variant == 1 && !string.IsNullOrEmpty(note)
+                    && retained != null && retained.Count > 0 && levels.Count > 1 ? 1 : 0;
+                for (int i = start; i < levels.Count; i++)
+                {
+                    candidate = Render(levels[i], movementText, variantNote);
+                    if (Fits(candidate)) return candidate;
+                }
+            }
+            if (candidate == null || movement == null) return candidate ?? Render(levels[0], movementText, null);
+
+            OptionalContext leanest = levels[levels.Count - 1];
             int maxOptions = 0;
             if (movement.Armies != null)
                 foreach (ArmyMovePlan army in movement.Armies)
                     if (army?.Options != null && army.Options.Count > maxOptions)
                         maxOptions = army.Options.Count;
-            for (int count = maxOptions - 1; count >= 0; count--)
+            // Largest per-army option count that fits (binary search); one option per army is the floor.
+            string best = null;
+            int lo = 1, hi = maxOptions - 1;
+            while (lo <= hi)
             {
-                candidate = Render(MovementOptionsText(movement, count), null, null);
-                if (Fits(candidate)) return candidate;
+                int mid = lo + (hi - lo) / 2;
+                string attempt = Render(leanest, MovementOptionsText(movement, mid), null);
+                if (Fits(attempt)) { best = attempt; lo = mid + 1; }
+                else hi = mid - 1;
             }
+            if (best != null) return best;
+            if (maxOptions == 0) return Render(leanest, MovementOptionsText(movement, 0), null);
+            // Armies may be left out (the section counts them), never all of them.
             int armies = movement.Armies == null ? 0 : movement.Armies.Count;
-            for (int count = armies - 1; count >= 0; count--)
+            string smallest = null;
+            for (int count = armies - 1; count >= 1; count--)
             {
-                candidate = Render(MovementOptionsText(movement, 1, count), null, null);
-                if (Fits(candidate)) return candidate;
+                smallest = Render(leanest, MovementOptionsText(movement, 1, count), null);
+                if (Fits(smallest)) return smallest;
             }
-            return Render(MovementOptionsText(movement, 0, 0), null, null);
+            // Not even one army fits: return the floor over the limit so the runner fails closed.
+            return smallest ?? Render(leanest, MovementOptionsText(movement, 1), null);
         }
     }
 }

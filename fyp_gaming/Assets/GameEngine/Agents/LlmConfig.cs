@@ -317,6 +317,7 @@ namespace LuanShi.Engine
                     MaxRetainedInquiryResults.ToString(CultureInfo.InvariantCulture));
             }
             AppendExperimentRedacted(sb);
+            AppendPromptLimitRedacted(sb);
             return sb.ToString();
         }
 

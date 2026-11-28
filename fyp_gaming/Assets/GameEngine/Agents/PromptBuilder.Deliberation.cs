@@ -14,7 +14,7 @@ namespace LuanShi.Engine
     public static partial class PromptBuilder
     {
         /// <summary>Distinct identity for the opt-in production deliberation loop.</summary>
-        public const string DeliberationPromptVersion = "demo-slice-7-deliberation-2";
+        public const string DeliberationPromptVersion = "demo-slice-7-deliberation-3";
 
         /// <summary>
         /// Revision 1: notes were capped (400 characters by default) and the prompt described a
@@ -60,6 +60,9 @@ namespace LuanShi.Engine
             "truncated or too-large result with the same request.\n" +
             "- To leave one private strategic note for this match and faction, reply with exactly " +
             "one object: {\"note\":\"<your note>\"}. It replaces your previous note.\n" +
+            "- When updating your note, carry forward earlier details that still matter; only your latest " +
+            "note is available as your saved note. Keep it concise but specific enough for your future " +
+            "turns: distinguish observations from uncertainties, and preserve important context and plans.\n" +
             "- The game sets no length limit on a note unless the host configures one (a longer note is then " +
             "rejected as invalid and you may send a shorter one). Write plain text without line breaks. A reply " +
             "longer than the provider's output limit is cut off and a cut-off note is not saved.\n" +

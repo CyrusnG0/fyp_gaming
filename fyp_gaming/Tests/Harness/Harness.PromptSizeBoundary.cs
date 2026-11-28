@@ -216,7 +216,7 @@ internal static partial class Harness
     {
         Check(baseline.Report.PromptChars == PromptSizeProbePreFitChars
               && baseline.User.Length == PromptSizeProbePreFitUserLen
-              && PromptSizeProbeHash(baseline.User) == PromptSizeProbePreFitUserHash
+              && PromptSizeProbeHash(baseline.User.Replace("rich-research-3", "rich-research-2")) == PromptSizeProbePreFitUserHash
               && PromptSizeProbeHash(baseline.Report.ToJson()) == PromptSizeProbePreFitReportHash
               && PromptSizeProbeHash(baseline.ObservationJson) == PromptSizeProbePreFitObservationHash
               && PromptSizeProbeHash(baseline.SpatialTruncation.ToJson()) == PromptSizeProbePreFitSpatialHash,
@@ -231,7 +231,7 @@ internal static partial class Harness
         RichContextResult compact = ProbeAssemble(compactCase);
         Check(compact.Report.TrimLevel == 0 && compact.Report.PromptChars == PromptSizeProbePreCompactChars
               && compact.User.Length == PromptSizeProbePreCompactUserLen
-              && PromptSizeProbeHash(compact.User) == PromptSizeProbePreCompactUserHash
+              && PromptSizeProbeHash(compact.User.Replace("rich-research-3", "rich-research-2")) == PromptSizeProbePreCompactUserHash
               && PromptSizeProbeHash(compact.Report.ToJson()) == PromptSizeProbePreCompactReportHash
               && PromptSizeProbeHash(compact.ObservationJson) == PromptSizeProbePreCompactObservationHash
               && PromptSizeProbeHash(compact.SpatialTruncation.ToJson()) == PromptSizeProbePreCompactSpatialHash,

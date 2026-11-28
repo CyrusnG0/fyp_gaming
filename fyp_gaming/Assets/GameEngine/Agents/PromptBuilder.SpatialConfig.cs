@@ -240,6 +240,66 @@ namespace LuanShi.Engine
             out SpatialTruncationReport report)
         {
             opts = opts ?? new SpatialContextOptions { Level = SpatialDetailLevel.Standard };
+            int limit = maxPromptChars > 0
+                ? (opts.ProviderCharLimit > 0 ? Math.Min(maxPromptChars, opts.ProviderCharLimit) : maxPromptChars)
+                : opts.EffectiveProviderCharLimit();
+            List<OptionalContext> levels = OptionalContextLevels(recentHistory, memories, retained);
+            string first = AssembleBoundedSpatialPromptCore(observation, options, recentHistory, requestsLeft,
+                actionsLeft, movement, spatial, opts, maxPromptChars, version, sysLen, memories, inquiryResult,
+                persona, attackNotice, retained, note, 0, out report);
+            // The prompt already fits with all its legal movement: the historical result, byte for byte.
+            if (sysLen + first.Length <= limit && MovementComplete(report))
+                return first;
+            if (levels.Count == 1)
+            {
+                // Nothing optional to give up. Armies may be left out (the prompt says so), but a prompt
+                // with no legal march option at all is returned over the limit so the caller fails closed.
+                return AssembleBoundedSpatialPromptCore(observation, options, recentHistory, requestsLeft,
+                    actionsLeft, movement, spatial, opts, maxPromptChars, version, sysLen, memories,
+                    inquiryResult, persona, attackNotice, retained, note, 2, out report);
+            }
+
+            string AssembleLevel(OptionalContext level, int floorMode, out SpatialTruncationReport levelReport)
+            {
+                string text = AssembleBoundedSpatialPromptCore(observation, options, level.History,
+                    requestsLeft, actionsLeft, movement, spatial, opts, maxPromptChars, version,
+                    sysLen + level.Notice.Length, level.Memories, inquiryResult, persona, attackNotice,
+                    level.Retained, note, floorMode, out levelReport);
+                text = InsertBeforeCandidates(text, level.Notice);
+                levelReport.SystemChars = sysLen;
+                levelReport.UserChars = text.Length;
+                levelReport.TotalChars = sysLen + text.Length;
+                return text;
+            }
+
+            // Legal movement outranks optional context: leave out retained inquiry results, then memory,
+            // then older history, one level at a time, and say so in the prompt. The first level that
+            // fits with every legal march option wins.
+            for (int i = 1; i < levels.Count; i++)
+            {
+                string candidate = AssembleLevel(levels[i], 0, out SpatialTruncationReport candidateReport);
+                if (sysLen + candidate.Length <= limit && MovementComplete(candidateReport))
+                {
+                    report = candidateReport;
+                    return candidate;
+                }
+            }
+            // Even with every optional item gone not all options fit: keep as many as fit (spatial detail
+            // goes first, then options per army, then whole armies, all counted in the prompt) but never
+            // all of them. If not even one army's option fits the result is over the limit and the caller
+            // fails closed.
+            return AssembleLevel(levels[levels.Count - 1], 2, out report);
+        }
+
+        private static string AssembleBoundedSpatialPromptCore(Observation observation,
+            IReadOnlyList<ActionOption> options, IReadOnlyList<string> recentHistory,
+            int requestsLeft, int actionsLeft, MovementView movement, SpatialContextView spatial,
+            SpatialContextOptions opts, int maxPromptChars, string version, int sysLen,
+            IReadOnlyList<LlmMemory> memories, string inquiryResult, LlmPersona persona,
+            string attackNotice, IReadOnlyList<string> retained, string note, int floorMode,
+            out SpatialTruncationReport report)
+        {
+            opts = opts ?? new SpatialContextOptions { Level = SpatialDetailLevel.Standard };
             int charLimit = maxPromptChars > 0
                 ? (opts.ProviderCharLimit > 0 ? Math.Min(maxPromptChars, opts.ProviderCharLimit) : maxPromptChars)
                 : opts.EffectiveProviderCharLimit();
@@ -335,6 +395,20 @@ namespace LuanShi.Engine
 
             int[] zeroCaps = SpatialTruncationSteps[3];
             int totalArmies = movement?.Armies == null ? 0 : movement.Armies.Count;
+            if (floorMode == 2 && totalArmies > 0 && moveFloor > 0)
+            {
+                // Armies may be left out, never all of them: one option per remaining army is the floor.
+                string smallest = null;
+                for (int armies = totalArmies; armies >= 1; armies--)
+                {
+                    smallest = BuildSpatialCandidate(opts, observation, options, recentHistory, requestsLeft,
+                        actionsLeft, movement, spatial, version, sysLen, charLimit, memories, inquiryResult,
+                        persona, attackNotice, retained, note, zeroCaps, false, 0, 1, armies,
+                        "provider_char_limit", out report);
+                    if (sysLen + smallest.Length <= charLimit) return smallest;
+                }
+                return smallest;
+            }
             for (int armies = totalArmies; armies >= 0; armies--)
             {
                 string one = BuildSpatialCandidate(opts, observation, options, recentHistory, requestsLeft,

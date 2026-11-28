@@ -65,14 +65,20 @@ internal static partial class Harness
             Check(rich.NoteCharsUnlimited && rich.ValidateExperiment().Count == 0
                   && rich.ExperimentSettingsJson().Contains("\"max_note_chars\":\"unlimited\""),
                 "[LONG-NOTE] the rich-deliberation profile is unlimited, valid, and records that in its settings");
-            Check(PromptBuilder.DeliberationPromptVersion == "demo-slice-7-deliberation-2"
+            Check(PromptBuilder.DeliberationPromptVersion == "demo-slice-7-deliberation-3"
                   && PromptBuilder.LegacyDeliberationPromptVersion == "demo-slice-7-deliberation-1"
-                  && PromptBuilder.RichDeliberationPromptVersion == "demo-slice-7-rich-deliberation-2"
+                  && PromptBuilder.RichDeliberationPromptVersion == "demo-slice-7-rich-deliberation-3"
                   && PromptBuilder.LegacyRichDeliberationPromptVersion == "demo-slice-7-rich-deliberation-1"
                   && PromptBuilder.IsRichPromptVersion(PromptBuilder.RichDeliberationPromptVersion)
                   && PromptBuilder.IsRichPromptVersion(PromptBuilder.LegacyRichDeliberationPromptVersion),
                 "[LONG-NOTE] the changed deliberation prompts carry new version identities; the old ones are still named");
             string system = PromptBuilder.SystemPromptFor(true, false, null, false, true);
+            string richSystem = PromptBuilder.RichSystemPromptFor(true, false, null, false, true, true);
+            Check(system.Contains("carry forward earlier details that still matter")
+                  && richSystem.Contains("carry forward earlier details that still matter")
+                  && system.Contains("Keep it concise but specific enough")
+                  && system.Contains("distinguish observations from uncertainties"),
+                "[LONG-NOTE] both deliberation prompts explain how to preserve useful context when replacing a note");
             Check(system.Contains("no length limit") && system.Contains("does not guarantee any outcome")
                   && system.Contains("what you have observed") && system.Contains("what you are unsure about")
                   && system.Contains("what you plan to try next") && !system.Contains("bounded private strategic note"),

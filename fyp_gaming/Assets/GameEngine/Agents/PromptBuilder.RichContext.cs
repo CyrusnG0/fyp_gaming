@@ -15,7 +15,7 @@ namespace LuanShi.Engine
     public static partial class PromptBuilder
     {
         /// <summary>Distinct identity for the rich-deliberation experiment prompt.</summary>
-        public const string RichDeliberationPromptVersion = "demo-slice-7-rich-deliberation-2";
+        public const string RichDeliberationPromptVersion = "demo-slice-7-rich-deliberation-3";
 
         /// <summary>Revision 1: notes capped at 2000 characters and described as "at most N characters".</summary>
         public const string LegacyRichDeliberationPromptVersion = "demo-slice-7-rich-deliberation-1";

@@ -94,6 +94,34 @@ namespace LuanShi.Engine
         internal int EffectiveMaxPromptChars
             => ExperimentActive && MaxPromptChars > 0 ? MaxPromptChars : PromptBuilder.MaxPromptChars;
 
+        /// <summary>
+        /// The system-plus-user character ceiling a prompt is actually held to: the general limit (the
+        /// standard 40000, or max_prompt_chars only while the experiment profile is active), lowered to
+        /// the spatial provider limit when spatial context is on. This is the number the runner applies;
+        /// a requested max_prompt_chars without an active profile does not raise it.
+        /// </summary>
+        public int EffectivePromptCeiling
+        {
+            get
+            {
+                int limit = EffectiveMaxPromptChars;
+                if (SpatialContext != null && SpatialContext.IsEnabled && SpatialContext.ProviderCharLimit > 0)
+                    limit = Math.Min(limit, SpatialContext.ProviderCharLimit);
+                return limit;
+            }
+        }
+
+        private void AppendPromptLimitRedacted(StringBuilder sb)
+        {
+            // Written only when a limit was requested, so a default configuration keeps its exact text.
+            bool requestedGeneral = MaxPromptChars > 0;
+            bool requestedSpatial = SpatialContext != null && SpatialContext.ProviderCharLimit > 0;
+            if (!requestedGeneral && !requestedSpatial) return;
+            sb.Append("; effective_prompt_limit=").Append(Inv(EffectivePromptCeiling));
+            if (requestedGeneral && !ExperimentActive)
+                sb.Append("; max_prompt_chars_ignored=no_active_experiment_profile");
+        }
+
         internal int EffectiveHistoryItems
             => ExperimentActive && ContextHistoryItems > 0 ? ContextHistoryItems : LlmTurnRunner.MaxRecentHistory;
 
