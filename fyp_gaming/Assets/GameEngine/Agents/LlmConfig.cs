@@ -130,8 +130,17 @@ namespace LuanShi.Engine
         /// </summary>
         public int MaxAcceptedActionsPerSession;
 
-        /// <summary>Maximum characters in one stored strategic note.</summary>
-        public int MaxNoteChars = 400;
+        /// <summary>
+        /// Optional host cap on characters in one strategic note. The default is
+        /// <see cref="LlmStrategicNoteRules.Unlimited"/>: the game imposes no per-note length limit
+        /// (provider output limits and the prompt budget still apply and are reported). A positive
+        /// value rejects a longer note (note_too_long); zero has always meant "reject every note",
+        /// not "unlimited", and still does. JSON: an integer, or the text "unlimited".
+        /// </summary>
+        public int MaxNoteChars = LlmStrategicNoteRules.Unlimited;
+
+        /// <summary>True when notes have no game-imposed length limit.</summary>
+        public bool NoteCharsUnlimited => MaxNoteChars == LlmStrategicNoteRules.Unlimited;
 
         /// <summary>How many earlier inquiry results stay in the private per-seat retention window.</summary>
         public int MaxRetainedInquiryResults = 4;
@@ -302,7 +311,8 @@ namespace LuanShi.Engine
                     MaxAcceptedActionsPerSession > 0
                         ? MaxAcceptedActionsPerSession.ToString(CultureInfo.InvariantCulture)
                         : "none");
-                sb.Append("; note_chars=").Append(MaxNoteChars.ToString(CultureInfo.InvariantCulture));
+                sb.Append("; note_chars=").Append(NoteCharsUnlimited
+                    ? "unlimited" : MaxNoteChars.ToString(CultureInfo.InvariantCulture));
                 sb.Append("; retained_inquiries=").Append(
                     MaxRetainedInquiryResults.ToString(CultureInfo.InvariantCulture));
             }
@@ -396,7 +406,7 @@ namespace LuanShi.Engine
                     case "max_accepted_actions_per_session":
                         MaxAcceptedActionsPerSession = Int(field.Value, MaxAcceptedActionsPerSession); break;
                     case "max_note_chars":
-                        MaxNoteChars = Int(field.Value, MaxNoteChars); break;
+                        MaxNoteChars = NoteChars(field.Value, MaxNoteChars); break;
                     case "max_retained_inquiry_results":
                         MaxRetainedInquiryResults = Int(field.Value, MaxRetainedInquiryResults); break;
                     case "inquiry_max_response_chars":
@@ -452,6 +462,11 @@ namespace LuanShi.Engine
             var value = node as JsonBool;
             return value == null ? fallback : value.Value;
         }
+
+        private static int NoteChars(JsonNode node, int fallback)
+            => node is JsonString text && string.Equals(text.Value, "unlimited", StringComparison.Ordinal)
+                ? LlmStrategicNoteRules.Unlimited
+                : Int(node, fallback);
 
         private static int Int(JsonNode node, int fallback)
         {

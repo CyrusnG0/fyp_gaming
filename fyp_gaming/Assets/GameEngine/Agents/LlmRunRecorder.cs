@@ -270,6 +270,12 @@ namespace LuanShi.Engine
             return LlmResponseDiagnostics.RedactForCapture(value, _config.ApiKeyValue);
         }
 
+        private bool IsNoteStepRecord(string inquiryTool, string commandJson)
+            => string.IsNullOrEmpty(inquiryTool) && commandJson == null
+               && (string.Equals(LastResult, "note saved", StringComparison.Ordinal)
+                   || (LastResult != null && (LastResult.StartsWith("invalid note", StringComparison.Ordinal)
+                       || LastResult.StartsWith("strategic note storage", StringComparison.Ordinal))));
+
         private static string Limit(string value, int max)
         {
             if (string.IsNullOrEmpty(value)) return value;
@@ -297,10 +303,7 @@ namespace LuanShi.Engine
             bool isProviderFailure = response == null || response.Error != LlmErrorKind.None;
             bool isCancelled = response != null && response.Error == LlmErrorKind.Cancelled;
             bool isEmpty = !parseOk && !isProviderFailure && string.IsNullOrWhiteSpace(response?.Text);
-            bool isNote = string.IsNullOrEmpty(inquiryTool) && commandJson == null
-                && (string.Equals(LastResult, "note saved", StringComparison.Ordinal)
-                    || (LastResult != null && (LastResult.StartsWith("invalid note", StringComparison.Ordinal)
-                        || LastResult.StartsWith("strategic note storage", StringComparison.Ordinal))));
+            bool isNote = IsNoteStepRecord(inquiryTool, commandJson);
             bool isEndTurn = string.IsNullOrEmpty(inquiryTool) && string.Equals(LastResult, "end_turn", StringComparison.Ordinal);
 
             string stepInquiryQuery = _pendingStepInquiryQuery;
@@ -325,7 +328,7 @@ namespace LuanShi.Engine
                 SystemPrompt = LastSystemPrompt,
                 UserPrompt = LastUserPrompt,
                 PromptExcerpt = LastPromptExcerpt,
-                ResponseText = Limit(Redact(response?.Text), 2000),
+                ResponseText = Limit(Redact(response?.Text), isNote ? int.MaxValue : 2000),
                 ContextReportJson = ContextReportJsonForSeat(_seatId),
                 SpatialTruncationJson = flight.SpatialTruncation?.ToJson(),
                 ParseOk = parseOk,
@@ -391,7 +394,9 @@ namespace LuanShi.Engine
                 parts.Add(Num("latency_ms", response == null ? 0 : response.LatencyMs));
                 parts.Add(nullableInt("input_tokens", response?.InputTokens));
                 parts.Add(nullableInt("output_tokens", response?.OutputTokens));
-                parts.Add(Str("raw_model_text", Limit(Redact(response?.Text), 4000)));
+                // A strategic note is saved whole, so its reply is recorded whole.
+                parts.Add(Str("raw_model_text", Limit(Redact(response?.Text),
+                    IsNoteStepRecord(inquiryTool, commandJson) ? int.MaxValue : 4000)));
                 parts.Add(Bool("parse_ok", parseOk));
                 parts.Add(Str("command_json", commandJson));
                 parts.Add(nullableBool("result_ok", resultOk));

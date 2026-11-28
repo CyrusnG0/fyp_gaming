@@ -68,7 +68,7 @@ namespace LuanShi.Engine
             noteText = null;
             isNoteShape = false;
             if (string.IsNullOrWhiteSpace(rawModelText)) return false;
-            if (!StrictJson.TryParse(rawModelText, out JsonNode root, out _) || !(root is JsonObject obj))
+            if (!StrictJson.TryParseUnbounded(rawModelText, out JsonNode root, out _) || !(root is JsonObject obj))
                 return false;
             if (!obj.TryGet("note", out JsonNode n)) return false;
             isNoteShape = true;

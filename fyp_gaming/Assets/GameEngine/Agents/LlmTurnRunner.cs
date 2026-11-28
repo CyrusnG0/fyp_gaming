@@ -445,6 +445,7 @@ namespace LuanShi.Engine
             // movement view and no attacks it emits the same domestic body plus the private note,
             // retained results and the deliberation identity.
             string user;
+            LastNoteOmittedChars = 0;
             if (rich)
             {
                 // Experiment: one seat-filtered, size-reported prompt. The recorded observation JSON
@@ -459,27 +460,45 @@ namespace LuanShi.Engine
             else
             {
                 SpatialTruncationReport spatialReport = null;
-                user = _config.EnableGarrisonConversion || actionReference || unitTypes
+                string BuildLegacyUser(string noteForPrompt)
+                    => _config.EnableGarrisonConversion || actionReference || unitTypes
                     ? PromptBuilder.UserPromptWithFinalBudget(observation, options, _history,
                         requestsLeft, actionsLeft, movement, spatialOn ? movement.SpatialContext : null,
                         spatialOn ? spatialOpts : null, promptLimit, promptVersion, system.Length,
                         diplomacySection == null ? 0 : diplomacySection.Length,
                         relevantMemories, inquiryResult, persona, attackOn, attacks,
-                        strategicNote, earlierResults, out spatialReport)
+                        noteForPrompt, earlierResults, out spatialReport)
                     : planning || deliberation
                     ? (spatialOn
                         ? PromptBuilder.UserPromptWithSpatial(observation, options, _history,
                             requestsLeft, actionsLeft, movement, movement.SpatialContext, spatialOpts,
                             out spatialReport, promptLimit, relevantMemories, inquiryResult, inquiry,
-                            persona, attackOn, attacks, strategicNote, earlierResults, deliberation,
+                            persona, attackOn, attacks, noteForPrompt, earlierResults, deliberation,
                             research)
                         : PromptBuilder.UserPrompt(observation, options, _history,
                             requestsLeft, actionsLeft, movement, relevantMemories,
-                            inquiryResult, inquiry, persona, attackOn, attacks, strategicNote,
+                            inquiryResult, inquiry, persona, attackOn, attacks, noteForPrompt,
                             earlierResults, deliberation, research))
                     : PromptBuilder.UserPrompt(observation, options, _history,
                         requestsLeft, actionsLeft, relevantMemories, inquiryResult,
                         inquiry, persona, research);
+                user = BuildLegacyUser(strategicNote);
+                // The builders trim the note out (never partly) when the prompt is over its budget. A
+                // note that cannot fit must not fail the turn on its own: build again without it.
+                int diplomacyChars = diplomacySection == null ? 0 : diplomacySection.Length;
+                if (!string.IsNullOrEmpty(strategicNote)
+                    && system.Length + user.Length + diplomacyChars > promptLimit)
+                    user = BuildLegacyUser(null);
+                if (!string.IsNullOrEmpty(strategicNote)
+                    && user.IndexOf(PromptBuilder.StrategicNoteBeginMarker, StringComparison.Ordinal) < 0)
+                {
+                    // Say so in the prompt, when the statement itself fits; the omission is always
+                    // recorded here either way.
+                    LastNoteOmittedChars = strategicNote.Length;
+                    string withNotice = PromptBuilder.InsertBeforeCandidates(user,
+                        PromptBuilder.StrategicNoteOmittedSection(strategicNote.Length));
+                    if (system.Length + withNotice.Length + diplomacyChars <= promptLimit) user = withNotice;
+                }
                 LastSpatialTruncation = spatialReport;
                 LastSpatialSeatId = _seatId;
                 if (!string.IsNullOrEmpty(_seatId)) _spatialTruncationBySeat[_seatId] = spatialReport;

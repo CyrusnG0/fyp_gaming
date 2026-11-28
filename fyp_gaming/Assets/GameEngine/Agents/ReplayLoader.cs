@@ -225,7 +225,7 @@ namespace LuanShi.Engine
                 {
                     lineNum++;
                     if (string.IsNullOrWhiteSpace(line)) continue;
-                    if (!StrictJson.TryParseLenientNumbers(line, out JsonNode root, out string err) || !(root is JsonObject obj))
+                    if (!StrictJson.TryParseLenientNumbersUnbounded(line, out JsonNode root, out string err) || !(root is JsonObject obj))
                         throw new InvalidDataException($"Failed to parse exchange JSON line {lineNum}: {err}");
 
                     string runId = GetString(obj, "run_id");
@@ -389,7 +389,7 @@ namespace LuanShi.Engine
                 {
                     lineNum++;
                     if (string.IsNullOrWhiteSpace(line)) continue;
-                    if (!StrictJson.TryParseLenientNumbers(line, out JsonNode root, out string err) || !(root is JsonObject obj))
+                    if (!StrictJson.TryParseLenientNumbersUnbounded(line, out JsonNode root, out string err) || !(root is JsonObject obj))
                         throw new InvalidDataException($"Failed to parse request JSON line {lineNum}: {err}");
 
                     string runId = GetString(obj, "run_id");

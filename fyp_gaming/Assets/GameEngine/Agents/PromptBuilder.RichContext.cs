@@ -15,7 +15,10 @@ namespace LuanShi.Engine
     public static partial class PromptBuilder
     {
         /// <summary>Distinct identity for the rich-deliberation experiment prompt.</summary>
-        public const string RichDeliberationPromptVersion = "demo-slice-7-rich-deliberation-1";
+        public const string RichDeliberationPromptVersion = "demo-slice-7-rich-deliberation-2";
+
+        /// <summary>Revision 1: notes capped at 2000 characters and described as "at most N characters".</summary>
+        public const string LegacyRichDeliberationPromptVersion = "demo-slice-7-rich-deliberation-1";
 
         /// <summary>
         /// True when a run record's prompt version indicates the RichContextAssembler path
@@ -119,8 +122,17 @@ namespace LuanShi.Engine
               .Append("older events than the prompt shows\n");
             sb.Append("  {\"tool\":\"recall_memory\",\"query\":\"<words, optional>\",\"limit\":<1-50>}  ")
               .Append("stored memories beyond those listed\n");
-            sb.Append("- To keep a private note for your later turns reply {\"note\":\"<text, at most ")
-              .Append(Num(a.NoteMaxChars)).Append(" characters>\"}. It replaces your previous note.\n");
+            if (a.NoteMaxChars == LlmStrategicNoteRules.Unlimited)
+                sb.Append("- To keep a private note for your later turns reply {\"note\":\"<text>\"}. It replaces ")
+                  .Append("your previous note. The game sets no length limit on a note, but a reply longer than the ")
+                  .Append("provider output ceiling above is cut off and the note is not saved, and a later prompt has ")
+                  .Append("a finite size budget: if your whole saved note does not fit, it is left out of that prompt ")
+                  .Append("and CONTEXT COMPLETENESS says so. Write plain text without line breaks. Optional ideas for ")
+                  .Append("a note: what you have observed, what you are unsure about, what you plan to try next. A ")
+                  .Append("note records your own thinking; it does not guarantee any outcome.\n");
+            else
+                sb.Append("- To keep a private note for your later turns reply {\"note\":\"<text, at most ")
+                  .Append(Num(a.NoteMaxChars)).Append(" characters>\"}. It replaces your previous note.\n");
             sb.Append("- Inquiry results are shown to you once as PREVIOUS INQUIRY RESULT and then stay under ")
               .Append("PRIOR INQUIRY RESULTS while the completeness list below says they are kept.\n");
 

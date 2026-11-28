@@ -6,10 +6,11 @@ using System.Text;
 namespace LuanShi.Engine
 {
     /// <summary>
-    /// Private, bounded strategic-note storage. Notes are model data, never instructions and never
+    /// Private strategic-note storage. Notes are model data, never instructions and never
     /// game state: the engine never reads them, they never grant permission and they are scoped to
-    /// exactly one match and one seat. Implementations keep only the latest note per (match, seat)
-    /// and must reject empty, oversized or control-character content.
+    /// exactly one match and one seat. Implementations keep only the latest note per (match, seat),
+    /// store it whole (the game imposes no per-note length limit) and must reject empty or
+    /// control-character content.
     /// </summary>
     public interface ILlmStrategicNoteStore
     {
@@ -27,11 +28,11 @@ namespace LuanShi.Engine
     public static class LlmStrategicNoteRules
     {
         /// <summary>
-        /// Defensive absolute cap. The runner additionally applies the configurable
-        /// <see cref="LlmConfig.MaxNoteChars"/>; this constant only stops a store from persisting an
-        /// unbounded blob if a caller bypasses the runner.
+        /// "No game-imposed limit". Stores always use this; only a host that explicitly configures a
+        /// finite <see cref="LlmConfig.MaxNoteChars"/> makes the runner reject a longer note. Provider
+        /// output limits and the prompt budget are separate and are reported where they apply.
         /// </summary>
-        public const int MaxNoteChars = 4096;
+        public const int Unlimited = int.MaxValue;
 
         public const int MaxIdChars = 128;
 
@@ -40,7 +41,9 @@ namespace LuanShi.Engine
             clean = null;
             error = null;
             if (string.IsNullOrEmpty(text)) { error = "empty_note"; return false; }
-            int effectiveMax = maxChars <= 0 ? 0 : Math.Min(maxChars, MaxNoteChars);
+            // Zero (or negative) has always meant "reject every note", not "unlimited"; an explicit
+            // finite cap keeps rejecting longer notes. Unlimited is the only no-cap value.
+            int effectiveMax = maxChars <= 0 ? 0 : maxChars;
             if (text.Length > effectiveMax) { error = "note_too_long"; return false; }
             var sb = new StringBuilder(text.Length);
             foreach (char c in text)
@@ -94,7 +97,7 @@ namespace LuanShi.Engine
                 LastError = "invalid_note_scope";
                 return false;
             }
-            if (!LlmStrategicNoteRules.TryNormalize(text, LlmStrategicNoteRules.MaxNoteChars,
+            if (!LlmStrategicNoteRules.TryNormalize(text, LlmStrategicNoteRules.Unlimited,
                     out string clean, out string error))
             {
                 LastError = error;
@@ -117,12 +120,13 @@ namespace LuanShi.Engine
 
     /// <summary>
     /// Append-only local JSONL note store, keyed by match and seat. Only the newest record for a key
-    /// is returned. A malformed line degrades to "no note" and never crashes a run. The file is
-    /// local evidence storage; the host chooses its ignored directory.
+    /// is returned, whole (no per-note or per-record length limit; every saved revision stays in the
+    /// file, so a long note rewritten each turn grows it). A malformed line degrades to "no note"
+    /// and never crashes a run. The file is local evidence storage; the host chooses its ignored
+    /// directory.
     /// </summary>
     public sealed class LocalLlmStrategicNoteStore : ILlmStrategicNoteStore
     {
-        private const int MaxRecordChars = 8192;
         private readonly object _gate = new object();
         private readonly string _path;
         private readonly Dictionary<string, Entry> _latest =
@@ -162,7 +166,7 @@ namespace LuanShi.Engine
                 LastError = "invalid_note_scope";
                 return false;
             }
-            if (!LlmStrategicNoteRules.TryNormalize(text, LlmStrategicNoteRules.MaxNoteChars,
+            if (!LlmStrategicNoteRules.TryNormalize(text, LlmStrategicNoteRules.Unlimited,
                     out string clean, out string error))
             {
                 LastError = error;
@@ -173,11 +177,6 @@ namespace LuanShi.Engine
                 + ",\"season\":" + Math.Max(0, season).ToString(
                     System.Globalization.CultureInfo.InvariantCulture)
                 + ",\"note\":" + MiniJson.Str(clean) + "}";
-            if (line.Length > MaxRecordChars)
-            {
-                LastError = "note_record_too_large";
-                return false;
-            }
             lock (_gate)
             {
                 EnsureLoaded();
@@ -185,7 +184,10 @@ namespace LuanShi.Engine
                 {
                     string directory = Path.GetDirectoryName(_path);
                     if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-                    File.AppendAllText(_path, line + "\n", new UTF8Encoding(false));
+                    // A crash can leave a final line without its newline; start on a fresh line so
+                    // that damaged record cannot swallow this note.
+                    string prefix = EndsWithoutNewline() ? "\n" : "";
+                    File.AppendAllText(_path, prefix + line + "\n", new UTF8Encoding(false));
                     _latest[Key(gameId, seatId)] = new Entry { Text = clean };
                     return true;
                 }
@@ -206,8 +208,8 @@ namespace LuanShi.Engine
             {
                 foreach (string line in File.ReadAllLines(_path))
                 {
-                    if (string.IsNullOrWhiteSpace(line) || line.Length > MaxRecordChars) continue;
-                    if (!StrictJson.TryParse(line, out JsonNode root, out _) || !(root is JsonObject obj))
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+                    if (!StrictJson.TryParseUnbounded(line, out JsonNode root, out _) || !(root is JsonObject obj))
                         continue;
                     string gameId = Text(obj, "game_id");
                     string seatId = Text(obj, "seat_id");
@@ -215,13 +217,24 @@ namespace LuanShi.Engine
                     if (!LlmStrategicNoteRules.IsValidKey(gameId, seatId)
                         || string.IsNullOrEmpty(note)) continue;
                     if (!LlmStrategicNoteRules.TryNormalize(note,
-                            LlmStrategicNoteRules.MaxNoteChars, out string clean, out _)) continue;
+                            LlmStrategicNoteRules.Unlimited, out string clean, out _)) continue;
                     _latest[Key(gameId, seatId)] = new Entry { Text = clean };
                 }
             }
             catch (Exception)
             {
                 LastError = "note_file_could_not_be_read";
+            }
+        }
+
+        private bool EndsWithoutNewline()
+        {
+            if (!File.Exists(_path)) return false;
+            using (var stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                if (stream.Length == 0) return false;
+                stream.Seek(-1, SeekOrigin.End);
+                return stream.ReadByte() != '\n';
             }
         }
 

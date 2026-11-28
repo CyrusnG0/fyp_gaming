@@ -630,7 +630,7 @@ namespace LuanShi.Engine
             if (req == null || !string.IsNullOrEmpty(req.InquiryTool) || !req.ParseOk || req.ResultRecorded)
                 return false;
             if (string.IsNullOrWhiteSpace(req.RawModelText)) return false;
-            if (!StrictJson.TryParse(req.RawModelText, out JsonNode root, out _)) return false;
+            if (!StrictJson.TryParseUnbounded(req.RawModelText, out JsonNode root, out _)) return false;
             return root is JsonObject obj && obj.TryGet("note", out _);
         }
 

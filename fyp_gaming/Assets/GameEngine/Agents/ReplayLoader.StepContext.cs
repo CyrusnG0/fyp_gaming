@@ -93,7 +93,9 @@ namespace LuanShi.Engine
                                 cur.LinkedNoteInNextPrompt = true;
                                 cur.LinkedNextRequestNumber = nextNum;
                             }
-                            else if (IsNoteSectionTruncated(nextForSeat.ContextReportJson))
+                            else if (IsNoteSectionTruncated(nextForSeat.ContextReportJson)
+                                     || nextForSeat.UserPrompt.IndexOf(PromptBuilder.StrategicNoteOmittedMarker,
+                                         StringComparison.Ordinal) >= 0)
                             {
                                 cur.LinkedNoteTrimmedInNextPrompt = true;
                                 cur.LinkedNextRequestNumber = nextNum;

@@ -279,7 +279,7 @@ namespace LuanShi.Engine
                 ActionsLeftSession = _config.MaxAcceptedActionsPerSession > 0
                     ? (int)Math.Max(0, _config.MaxAcceptedActionsPerSession - sessAct) : -1,
                 OutputTokensPerReply = _config.MaxOutputTokens,
-                NoteMaxChars = Math.Min(_config.MaxNoteChars, LlmStrategicNoteRules.MaxNoteChars),
+                NoteMaxChars = _config.MaxNoteChars,
             };
             long turnMs = _clock == null ? 0 : _clock.ElapsedMilliseconds;
             long turnCap = Math.Max(0, _config.MaxTurnSeconds) * 1000L;
@@ -377,6 +377,7 @@ namespace LuanShi.Engine
                 _contextReportBySeat[_seatId] = LastContextReportJson;
             }
             _lastRichSizeReport = assembled.SizeReport;
+            LastNoteOmittedChars = assembled.Report.NoteOmittedChars;
             if (assembled.Report.Fits) return true;
             LastPromptSizeJson = assembled.SizeReport != null
                 ? assembled.SizeReport.ToJson()

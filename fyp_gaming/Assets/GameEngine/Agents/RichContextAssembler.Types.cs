@@ -43,6 +43,9 @@ namespace LuanShi.Engine
         // ToJson, so prompts that fit at levels 0-4 stay byte-identical).
         public string UnfitReason;
         public int InquiryOriginalChars = -1;
+
+        /// <summary>Characters of the saved note that this prompt left out whole; 0 when none was left out.</summary>
+        public int NoteOmittedChars;
         public int InquiryKeptChars = -1;
 
         public void Add(string name, int included, int available, string note)
