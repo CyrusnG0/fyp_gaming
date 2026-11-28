@@ -12,14 +12,26 @@ namespace LuanShi.Engine
             RichContextResult last = null;
             for (int level = 0; level <= 5; level++)
             {
-                last = Build(input, config, level);
+                last = Build(input, config, level, false);
                 if (last.Report.Fits) return last;
+            }
+            // The saved note is shown whole or not at all. Only when no trim level fits with it is it
+            // left out (so a very long note can never fail the turn by itself), and the report says so.
+            if (!string.IsNullOrEmpty(input.Note))
+            {
+                for (int level = 0; level <= 5; level++)
+                {
+                    last = Build(input, config, level, true);
+                    if (last.Report.Fits) return last;
+                }
             }
             return last;
         }
 
-        private static RichContextResult Build(RichContextInputs input, LlmConfig config, int level)
+        private static RichContextResult Build(RichContextInputs input, LlmConfig config, int level,
+            bool omitNote)
         {
+            string note = omitNote ? null : input.Note;
             int historyCap = config.EffectiveHistoryItems;
             int memoryChars = config.EffectiveMemoryChars;
             int events = config.EffectiveEventItems;
@@ -80,10 +92,18 @@ namespace LuanShi.Engine
                 shown < input.PriorResults.Count + input.PriorDropped
                     ? "omitted results are gone from the prompt; repeat the inquiry to read them again" : null);
 
-            report.Add("strategic note", string.IsNullOrEmpty(input.Note) ? 0 : 1,
-                string.IsNullOrEmpty(input.Note) ? 0 : 1,
-                string.IsNullOrEmpty(input.Note) ? "none saved yet" : "one note (" + input.Note.Length
-                    .ToString(CultureInfo.InvariantCulture) + " chars), the latest only");
+            if (omitNote)
+            {
+                string chars = input.Note.Length.ToString(CultureInfo.InvariantCulture);
+                report.NoteOmittedChars = input.Note.Length;
+                report.Add("strategic note", 0, 1, "your saved note (" + chars + " chars) did not fit this "
+                    + "prompt's size budget and none of it is included; it is still saved");
+            }
+            else
+                report.Add("strategic note", string.IsNullOrEmpty(input.Note) ? 0 : 1,
+                    string.IsNullOrEmpty(input.Note) ? 0 : 1,
+                    string.IsNullOrEmpty(input.Note) ? "none saved yet" : "one note (" + input.Note.Length
+                        .ToString(CultureInfo.InvariantCulture) + " chars), the latest only");
 
             int inquiryOriginalChars = input.LatestInquiryResult == null
                 ? 0 : input.LatestInquiryResult.Length;
@@ -139,7 +159,7 @@ namespace LuanShi.Engine
             string user = null;
             void Rebuild(string inquiryText)
             {
-                section = PromptBuilder.RichSectionText(input.Allowances, report, input.Note);
+                section = PromptBuilder.RichSectionText(input.Allowances, report, note);
                 body = PromptBuilder.BuildRichBase(obs, input.Options, history, input.RequestsLeft,
                     input.ActionsLeft, input.Version, movementText, memories, inquiryText,
                     input.Persona, attackNotice, events);

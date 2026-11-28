@@ -178,20 +178,23 @@ namespace LuanShi.Engine
         private static bool IsNoteCandidate(string text)
         {
             if (string.IsNullOrEmpty(text)) return false;
-            if (!StrictJson.TryParse(text, out JsonNode root, out _)) return false;
+            // No size bound: the game imposes no note length limit. Anything that is not a note
+            // object falls through to the normal bounded parsers.
+            if (!StrictJson.TryParseUnbounded(text, out JsonNode root, out _)) return false;
             return root is JsonObject obj && obj.TryGet("note", out _);
         }
 
         /// <summary>
-        /// Parses and stores one bounded private note. A malformed or oversized note is an invalid
-        /// response (repair within the existing invalid allowance), never an action and never a
-        /// partial save. The note is model data, not a command.
+        /// Parses and stores one private note, whole. A malformed note, or one longer than a host's
+        /// explicit finite <see cref="LlmConfig.MaxNoteChars"/>, is an invalid response (repair within
+        /// the existing invalid allowance), never an action and never a partial save. By default
+        /// length alone never rejects a note. The note is model data, not a command.
         /// </summary>
         private void HandleDeliberationNote(InFlight flight, LlmResponse response)
         {
             string text = null;
             string error = null;
-            if (!(StrictJson.TryParse(response.Text, out JsonNode root, out _) && root is JsonObject obj)
+            if (!(StrictJson.TryParseUnbounded(response.Text, out JsonNode root, out _) && root is JsonObject obj)
                 || !obj.TryGet("note", out JsonNode node) || !(node is JsonString noteText))
             {
                 error = "invalid_note";
@@ -207,7 +210,8 @@ namespace LuanShi.Engine
                 // TryNormalize supplies a stable error code.
             }
 
-            _pendingStepNoteText = text != null ? Limit(Redact(text), 400) : null;
+            // The saved text is shown whole in the step record, replay and spectator views.
+            _pendingStepNoteText = text != null ? Redact(text) : null;
 
             if (error != null)
             {

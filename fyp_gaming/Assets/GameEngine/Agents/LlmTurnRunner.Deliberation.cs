@@ -50,6 +50,13 @@ namespace LuanShi.Engine
         /// <summary>The note loaded for the active seat, or null. Never another seat's note.</summary>
         public string CurrentStrategicNote => _strategicNote;
 
+        /// <summary>
+        /// Characters of this seat's saved note that the last prompt built did NOT carry (the note is
+        /// shown whole or not at all because the prompt's size budget is finite); 0 when the note was
+        /// included or there was none. A saved note is never claimed as received when this is above 0.
+        /// </summary>
+        public int LastNoteOmittedChars { get; private set; }
+
         private ILlmStrategicNoteStore NoteStore
         {
             get

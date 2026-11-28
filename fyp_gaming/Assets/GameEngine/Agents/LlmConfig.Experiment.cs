@@ -138,7 +138,6 @@ namespace LuanShi.Engine
                 ContextInquiryChars = 40000,
                 MaxRetainedInquiryResults = 12,
                 InquiryMaxResponseChars = 16000,
-                MaxNoteChars = 2000,
             };
         }
 
@@ -272,7 +271,8 @@ namespace LuanShi.Engine
             AppendInt(sb, "context_inquiry_chars", ContextInquiryChars);
             AppendInt(sb, "max_retained_inquiry_results", MaxRetainedInquiryResults);
             AppendInt(sb, "inquiry_max_response_chars", InquiryMaxResponseChars);
-            AppendInt(sb, "max_note_chars", MaxNoteChars);
+            if (NoteCharsUnlimited) sb.Append(",\"max_note_chars\":\"unlimited\"");
+            else AppendInt(sb, "max_note_chars", MaxNoteChars);
             // Written only when opted in, so every existing run record stays byte-identical.
             if (MaxUnknownTransportRequests > 0)
                 AppendInt(sb, "max_unknown_transport_requests", MaxUnknownTransportRequests);

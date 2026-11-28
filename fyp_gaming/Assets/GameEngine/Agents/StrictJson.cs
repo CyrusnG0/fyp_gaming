@@ -88,6 +88,21 @@ namespace LuanShi.Engine
         public static bool TryParseLenientNumbers(string text, out JsonNode root, out string error)
             => TryParseCore(text, true, MaxLenientInputLength, out root, out error);
 
+        /// <summary>
+        /// Same strict structure, integers-only numbers and depth bound as <see cref="TryParse"/> but no
+        /// input-size bound. Only for strategic-note replies and note records, where the user wants no
+        /// game-imposed length limit; every other model reply keeps <see cref="MaxInputLength"/>.
+        /// </summary>
+        public static bool TryParseUnbounded(string text, out JsonNode root, out string error)
+            => TryParseCore(text, false, int.MaxValue, out root, out error);
+
+        /// <summary>
+        /// Lenient-number variant with no size bound, for lines of the run's own local evidence files
+        /// (already read into memory), which may legitimately carry a long saved note.
+        /// </summary>
+        public static bool TryParseLenientNumbersUnbounded(string text, out JsonNode root, out string error)
+            => TryParseCore(text, true, int.MaxValue, out root, out error);
+
         private static bool TryParseCore(string text, bool lenientNumbers, int maxLength,
             out JsonNode root, out string error)
         {
