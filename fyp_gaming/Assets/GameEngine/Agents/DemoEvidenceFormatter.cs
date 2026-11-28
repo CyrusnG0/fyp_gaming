@@ -18,6 +18,7 @@ namespace LuanShi.Engine
         public int? ObservationJsonChars;
         public string ObservationHash;
         public string PromptVersion;
+        public string ProviderLabel;
         public string SystemPrompt;
         public string UserPrompt;
         public string PromptExcerpt;
@@ -52,6 +53,7 @@ namespace LuanShi.Engine
         public int ObservationChars;
         public string ObservationHash;
         public string PromptVersion;
+        public string ProviderLabel;
         public string SystemPrompt;
         public string UserPrompt;
         public string PromptExcerpt;
@@ -205,6 +207,8 @@ namespace LuanShi.Engine
 
             var sb = new StringBuilder();
             sb.AppendLine($"{OrUnavailable(input.Tag)} | S{input.Season} {OrUnavailable(input.SeatId)} (persona: {persona}) | R{input.RequestIndex}");
+            if (!string.IsNullOrEmpty(input.ProviderLabel))
+                sb.AppendLine($"Provider: {input.ProviderLabel}");
             sb.AppendLine("[1. SAVED SEAT OBSERVATION JSON (partial fog-of-war state — NOT full model context)]");
             sb.AppendLine($"Saved chars: {obsChars} | SHA-256: {OrUnavailable(input.ObservationHash)}");
             sb.AppendLine("Scope: fog-of-war engine snapshot only; excludes spatial summary, legal options, system prompt, rules & memory.");

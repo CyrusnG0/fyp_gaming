@@ -32,7 +32,11 @@ namespace LuanShi
             float width = area.width - PanelPadX * 2f;
             float y = area.y + 8f;
 
-            GUI.Label(new Rect(x, y, width - 96f, 20f), "OFFLINE REPLAY (0 API)", uiPanelTitle);
+            ReplayProviderProvenance prov = _replayProviderProvenance ?? _replaySession?.ProviderProvenance;
+            string panelTitle = prov != null && prov.IsFakeOrScripted
+                ? "OFFLINE REPLAY (FAKE / SCRIPTED)"
+                : (prov != null && prov.IsUnknown ? "OFFLINE REPLAY (Provider unknown)" : "OFFLINE REPLAY (0 API)");
+            GUI.Label(new Rect(x, y, width - 96f, 20f), panelTitle, uiPanelTitle);
             if (GUI.Button(new Rect(x + width - 90f, y, 90f, 20f), _replayChooserOpen ? "Back" : "Load run...", uiButton))
                 ToggleReplayChooser();
             y += 22f;
@@ -42,6 +46,14 @@ namespace LuanShi
             string provLine = ReplayProvenanceLabels.PanelLine(_replayProvenance) + $" | Profile: {profKey}";
             GUI.Label(new Rect(x, y, width, 14f), EllipsizeToWidth(uiMonoTiny, provLine, width), uiMonoTiny);
             y += 15f;
+
+            if (prov != null)
+            {
+                string providerLine = "Provider: " + prov.DisplayLabel;
+                GUIStyle pStyle = prov.IsFakeOrScripted || prov.IsUnknown ? uiReason : uiMonoTiny;
+                GUI.Label(new Rect(x, y, width, 14f), EllipsizeToWidth(pStyle, providerLine, width), pStyle);
+                y += 15f;
+            }
 
             if (_replayChooserOpen || _replaySession == null)
             {

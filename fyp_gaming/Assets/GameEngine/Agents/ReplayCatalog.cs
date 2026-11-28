@@ -47,6 +47,8 @@ namespace LuanShi.Engine
         public ReplaySession Session;
         /// <summary>Who controlled the seats, as far as the recording can show; null before the files loaded.</summary>
         public ReplayProvenance Provenance;
+        /// <summary>Recorded provider classification (fake/scripted vs real vs unknown); null before loaded.</summary>
+        public ReplayProviderProvenance ProviderProvenance;
         /// <summary>Honest labels about what this replay is and is not, in display order.</summary>
         public List<string> Notes = new List<string>();
         public bool Ok => Status == ReplayOpenStatus.Ready && Session != null;
@@ -169,6 +171,17 @@ namespace LuanShi.Engine
             return status;
         }
 
+        /// <summary>Checks run file presence and reads only summary.json provider metadata when available.</summary>
+        public static ReplayOpenStatus Probe(string runId, IEnumerable<string> searchRoots, out string message,
+            out ReplayProviderProvenance providerProvenance)
+        {
+            ReplayOpenStatus status = Resolve(runId, searchRoots, out string summaryPath, out _, out _, out _, out message);
+            providerProvenance = !string.IsNullOrEmpty(summaryPath)
+                ? ReplayProviderProvenanceCheck.AssessSummaryFile(summaryPath)
+                : null;
+            return status;
+        }
+
         private static ReplayOpenStatus Resolve(string runId, IEnumerable<string> searchRoots,
             out string summary, out string jsonl, out string exchanges, out string bootstrap, out string message)
         {
@@ -248,7 +261,9 @@ namespace LuanShi.Engine
 
             // The request log never holds a person's actions, so "no non-LLM request" proves nothing by itself.
             ReplayProvenance provenance = ReplayProvenanceCheck.Assess(bundle);
+            ReplayProviderProvenance providerProv = ReplayProviderProvenanceCheck.Assess(bundle);
             result.Provenance = provenance;
+            result.ProviderProvenance = providerProv;
             if (!provenance.Accepted)
             {
                 result.Status = ReplayOpenStatus.Unsupported;
@@ -273,13 +288,14 @@ namespace LuanShi.Engine
             result.Status = ReplayOpenStatus.Ready;
             result.Bundle = bundle;
             result.Session = session;
-            result.Message = "Ready: " + bundle.Requests.Count + " recorded request(s).";
+            result.Message = $"Ready [{providerProv.SummaryTag}]: {bundle.Requests.Count} recorded request(s).";
             result.Notes.Add(LlmOnlyLabel);
             result.Notes.Add("Controllers " + provenance.Reason + ".");
             result.Notes.Add("Recorded material only: the replay re-executes recorded actions through the engine and makes no model call.");
             if (bundle.Summary != null && !string.IsNullOrEmpty(bundle.Summary.Provider))
                 result.Notes.Add("Recorded with " + bundle.Summary.Provider
                     + (string.IsNullOrEmpty(bundle.Summary.Model) ? "" : " / " + bundle.Summary.Model) + ".");
+            result.Notes.Add("Provider provenance: " + providerProv.DisplayLabel + ".");
             if (session.IsIncompleteRun)
                 result.Notes.Add("This run did not finish: " + (session.StopReason ?? "stopped early") + ".");
             if (!string.IsNullOrEmpty(session.AssaultTroopRatioRuleNote))

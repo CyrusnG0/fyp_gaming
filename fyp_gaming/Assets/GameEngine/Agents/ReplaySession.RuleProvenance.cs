@@ -242,6 +242,13 @@ namespace LuanShi.Engine
         public static string DescribeRequestAction(ReplayRequestRecord rec)
         {
             if (rec == null) return "unknown";
+            if (rec.IsCancelled)
+            {
+                string detail = !string.IsNullOrEmpty(rec.ErrorDetail) ? rec.ErrorDetail : rec.ResultError;
+                return string.IsNullOrEmpty(detail)
+                    ? "Interrupted / cancelled (not executed)"
+                    : $"Interrupted / cancelled (not executed): {detail}";
+            }
             if (rec.IsProviderFailure)
             {
                 string detail = !string.IsNullOrEmpty(rec.ErrorDetail) ? rec.ErrorDetail : rec.ResultError;
@@ -329,6 +336,13 @@ namespace LuanShi.Engine
                 return;
             }
 
+            if (req.IsCancelled)
+            {
+                parseError = req.ResultError ?? req.ErrorDetail ?? "cancelled";
+                actType = "cancelled";
+                actSummary = DescribeRequestAction(req);
+                return;
+            }
             if (req.IsProviderFailure)
             {
                 parseError = req.ResultError ?? req.ErrorDetail ?? "provider error";

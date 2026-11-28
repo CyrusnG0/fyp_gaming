@@ -129,6 +129,11 @@ namespace LuanShi
             if (ready) StartAgentTicker();
         }
 
+        void OnApplicationQuit()
+        {
+            if (spectatorMode) StopSpectatorSession();
+        }
+
         void OnDisable()
         {
             if (spectatorMode) StopSpectatorSession();

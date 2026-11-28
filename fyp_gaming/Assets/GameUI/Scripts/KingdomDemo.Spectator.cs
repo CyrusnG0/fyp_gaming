@@ -263,7 +263,9 @@ namespace LuanShi
                 spectatorSummaryNotified = session.State;
                 return;
             }
-            if (session.State != SpectatorState.Paused && session.State != SpectatorState.Completed) return;
+            if (session.State != SpectatorState.Paused
+                && session.State != SpectatorState.Completed
+                && session.State != SpectatorState.Failed) return;
             if (spectatorSummaryNotified == session.State) return;
             spectatorSummaryNotified = session.State;
 
@@ -327,18 +329,19 @@ namespace LuanShi
             RefreshSpectatorView();
         }
 
-        /// <summary>Play-mode exit: cancel the in-flight request (late answers are inert) and close the gate.</summary>
+        /// <summary>Play-mode exit: cancel the in-flight request, write an incomplete summary, and close the gate.</summary>
         void StopSpectatorSession()
         {
             SpectatorSession session = spectatorSession;
             if (session != null
                 && (session.State == SpectatorState.Running || session.State == SpectatorState.NotStarted))
             {
-                try { session.Stop(); } catch (Exception) { }
+                try { session.Stop("play mode ended"); } catch (Exception) { }
             }
             if (spectatorMode && agentRunner != null
                 && (agentRunner.State == RunnerState.Requesting || agentRunner.State == RunnerState.Executing))
                 agentRunner.Cancel("play mode ended");
+            if (session != null) UpdateSpectatorSummary(session);
             spectatorSession = null;
         }
 

@@ -19,6 +19,7 @@ namespace LuanShi
         private bool _replayOpenOk;
         private List<string> _replayOpenNotes;
         private ReplayProvenance _replayProvenance;
+        private ReplayProviderProvenance _replayProviderProvenance;
         private bool _replayShowProviderReasoning;
         private Vector2 _replayChooserScroll;
         private readonly Dictionary<string, string> _replayPresetStatus = new Dictionary<string, string>();
@@ -41,10 +42,14 @@ namespace LuanShi
             if (_replayPresets == null) _replayPresets = ReplayCatalog.LoadPresets();
             foreach (ReplayPreset preset in _replayPresets.Presets)
             {
-                ReplayOpenStatus status = ReplayCatalog.Probe(preset.RunId, _replayPresets.SearchRoots, out string message);
-                _replayPresetStatus[preset.RunId] = status == ReplayOpenStatus.Ready ? "files found"
+                ReplayOpenStatus status = ReplayCatalog.Probe(
+                    preset.RunId, _replayPresets.SearchRoots, out string message, out ReplayProviderProvenance prov);
+                string fileStatus = status == ReplayOpenStatus.Ready ? "files found"
                     : status == ReplayOpenStatus.Incomplete ? "incomplete files"
                     : status == ReplayOpenStatus.NotFound ? "files not found" : "unusable run id";
+                _replayPresetStatus[preset.RunId] = prov != null
+                    ? prov.SummaryTag + "  |  " + fileStatus
+                    : fileStatus;
             }
         }
 
@@ -75,7 +80,7 @@ namespace LuanShi
             GUI.Label(new Rect(x, y, width, 18f), "PRESETS", uiPanelTitle);
             y += 22f;
             float listHeight = Mathf.Max(60f, area.yMax - y - 70f);
-            float rowH = 46f;
+            float rowH = 56f;
             Rect view = new Rect(x, y, width, listHeight);
             _replayChooserScroll = GUI.BeginScrollView(view, _replayChooserScroll,
                 new Rect(0, 0, width - 18f, _replayPresets.Presets.Count * rowH));
@@ -83,16 +88,20 @@ namespace LuanShi
             {
                 ReplayPreset preset = _replayPresets.Presets[i];
                 float rowY = i * rowH;
-                if (GUI.Button(new Rect(0, rowY, width * 0.45f, 22f), preset.Name, uiButton))
+                if (GUI.Button(new Rect(0, rowY, width * 0.44f, 22f), preset.Name, uiButton))
                 {
                     _replayRunInput = preset.RunId;
                     OpenReplayRun(preset.RunId);
                 }
                 string status = _replayPresetStatus.TryGetValue(preset.RunId, out string st) ? st : "not checked";
-                GUI.Label(new Rect(width * 0.45f + 6f, rowY + 2f, width * 0.55f - 24f, 18f),
-                    EllipsizeToWidth(uiSmall, status + "  |  " + preset.RunId, width * 0.55f - 24f), uiSmall);
-                if (!string.IsNullOrEmpty(preset.Note))
-                    GUI.Label(new Rect(0, rowY + 23f, width - 18f, 22f), EllipsizeToWidth(uiMonoTiny, preset.Note, width - 18f), uiMonoTiny);
+                GUIStyle stStyle = status.Contains("FAKE / SCRIPTED") || status.Contains("Provider unknown") ? uiReason : uiSmall;
+                GUI.Label(new Rect(width * 0.44f + 6f, rowY + 2f, width * 0.56f - 24f, 18f),
+                    EllipsizeToWidth(stStyle, status, width * 0.56f - 24f), stStyle);
+                string metaLine = !string.IsNullOrEmpty(preset.Note)
+                    ? preset.RunId + " — " + preset.Note
+                    : preset.RunId;
+                GUI.Label(new Rect(0, rowY + 24f, width - 18f, 26f),
+                    EllipsizeToWidth(uiMonoTiny, metaLine, width - 18f), uiMonoTiny);
             }
             GUI.EndScrollView();
             y += listHeight + 4f;

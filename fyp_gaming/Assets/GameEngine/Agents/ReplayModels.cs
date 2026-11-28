@@ -184,8 +184,11 @@ namespace LuanShi.Engine
             || DemoDisclosurePolicy.CleanText(RecordedReason) != null
             || DemoDisclosurePolicy.CleanText(RecordedExplanation) != null;
 
+        public bool IsCancelled
+            => string.Equals(ErrorKind, "Cancelled", StringComparison.OrdinalIgnoreCase);
+
         public bool IsProviderFailure
-            => !string.IsNullOrEmpty(ErrorKind) && !string.Equals(ErrorKind, "None", StringComparison.Ordinal);
+            => !IsCancelled && !string.IsNullOrEmpty(ErrorKind) && !string.Equals(ErrorKind, "None", StringComparison.Ordinal);
 
         public bool IsEmptyResponse
             => !IsProviderFailure && !ParseOk && string.IsNullOrWhiteSpace(RawModelText);

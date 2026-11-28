@@ -78,6 +78,7 @@ namespace LuanShi
             _replayBundle = open.Bundle;
             _replayOpenNotes = open.Notes;
             _replayProvenance = open.Provenance;
+            _replayProviderProvenance = open.ProviderProvenance;
             if (_replayBundle.Summary != null)
             {
                 randomSeed = _replayBundle.Summary.Seed;
@@ -206,7 +207,13 @@ namespace LuanShi
             string sTotal = total > 0 ? total.ToString() : "unknown";
             string seasonName = BalanceConfig.SeasonName(Math.Max(1, season));
             string persona = _replaySession.PersonaFor(season, currentSeat);
-            return $"OFFLINE REPLAY (LLM-only, 0 API calls)  |  Season {season}/{sTotal} ({seasonName})  |  {_replaySession.HonestStatusLabel}  |  Viewing: {viewed} (Persona: {persona})";
+            ReplayProviderProvenance prov = _replayProviderProvenance ?? _replaySession.ProviderProvenance;
+            string modeTag = prov != null && prov.IsFakeOrScripted
+                ? "OFFLINE REPLAY [FAKE / SCRIPTED] (0 API calls)"
+                : (prov != null && prov.IsUnknown
+                    ? "OFFLINE REPLAY (Provider unknown, 0 API calls)"
+                    : $"OFFLINE REPLAY (LLM-only, 0 API calls | {prov.SummaryTag})");
+            return $"{modeTag}  |  Season {season}/{sTotal} ({seasonName})  |  {_replaySession.HonestStatusLabel}  |  Viewing: {viewed} (Persona: {persona})";
         }
 
         string ReplayDetailLine()

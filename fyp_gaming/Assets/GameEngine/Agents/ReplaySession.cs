@@ -130,7 +130,8 @@ namespace LuanShi.Engine
             _lastCheckedObservationRequestIndex = -1; _pausedOnObservationMismatch = false;
             _lastAppliedRequestIndex = -1;
             _currentTurnToken = 0; _currentSeatId = null; _turnOpen = false; _isCompleted = false;
-            _hasDivergence = false; _divergenceSummary = null; _isIncompleteRun = false; _stopReason = null;
+            _hasDivergence = false; _divergenceSummary = null; _isIncompleteRun = false;
+            _stopReason = _bundle.Summary != null ? _bundle.Summary.StopReason : null;
 
             ReplayBootstrapFeatures bf = _bundle.Bootstrap?.Features;
             _allowAttack = (bf != null && bf.Attack)
@@ -164,7 +165,8 @@ namespace LuanShi.Engine
                     else
                     {
                         _expectedRejectedActions++;
-                        if (req.IsProviderFailure) _expectedProviderFailures++;
+                        if (req.IsCancelled) { }
+                        else if (req.IsProviderFailure) _expectedProviderFailures++;
                         else if (!req.ParseOk) _expectedInvalidResponses++;
                         else _expectedEngineRejections++;
                     }
@@ -441,7 +443,8 @@ namespace LuanShi.Engine
                         if (categoryMatch && reasonMatch)
                         {
                             _rejectedActionsReplayed++;
-                            if (req.IsProviderFailure) _providerFailuresReplayed++;
+                            if (req.IsCancelled) { }
+                            else if (req.IsProviderFailure) _providerFailuresReplayed++;
                             else if (!req.ParseOk) _invalidResponsesReplayed++;
                             else _engineRejectionsReplayed++;
                         }
@@ -472,9 +475,10 @@ namespace LuanShi.Engine
 
             string resText = isInquiry ? "inquiry" : (isNote ? "note" : (isEndTurn ? "end_turn"
                 : (replayedOk ? "accepted"
-                    : (req.IsProviderFailure ? "provider failure"
-                        : (req.IsEmptyResponse ? "empty response"
-                            : (!replayedParseOk ? "invalid response" : "rejected"))))));
+                    : (req.IsCancelled ? "cancelled"
+                        : (req.IsProviderFailure ? "provider failure"
+                            : (req.IsEmptyResponse ? "empty response"
+                                : (!replayedParseOk ? "invalid response" : "rejected")))))));
             string facName = "unknown";
             if (_engine?.State?.Factions != null)
             {

@@ -6,11 +6,20 @@ namespace LuanShi.Engine
 {
     public sealed partial class ReplaySession
     {
+        public ReplayProviderProvenance ProviderProvenance
+            => ReplayProviderProvenanceCheck.Assess(_bundle);
+
         public string GetDisplayedSummarySnapshot()
         {
             var sb = new StringBuilder(512);
+            ReplayProviderProvenance prov = ProviderProvenance;
             string seat = _currentSeatId ?? (_engine?.State?.Factions?.Count > 0 ? _engine.State.Factions[0].SeatId : "-");
-            sb.AppendLine($"OFFLINE REPLAY  |  Season {_currentSeason}/{_totalSeasons}  |  {HonestStatusLabel} (viewing {seat})");
+            string modePrefix = prov.IsFakeOrScripted ? "OFFLINE REPLAY [FAKE / SCRIPTED]"
+                : (prov.IsUnknown ? "OFFLINE REPLAY [Provider unknown]" : "OFFLINE REPLAY");
+            sb.AppendLine($"{modePrefix}  |  Season {_currentSeason}/{_totalSeasons}  |  {HonestStatusLabel} (viewing {seat})");
+            sb.AppendLine($"Provider: {prov.DisplayLabel}");
+            if (StoppedEarlyInRecording && !string.IsNullOrEmpty(_stopReason))
+                sb.AppendLine($"Stop reason: {_stopReason}");
             sb.AppendLine($"Zero API calls  |  Req {_currentRequestIndex}/{_totalRequests}  |  Obs matched {_observationHashesMatched}/{_currentRequestIndex}  |  Action mismatches {_actionOutcomeMismatches}");
 
             var scores = CurrentScores();
@@ -112,12 +121,20 @@ namespace LuanShi.Engine
                 ? expectedSeasons[expectedSeasons.Count - 1]
                 : (_replayedScores.Count > 0 ? _replayedScores[_replayedScores.Count - 1].Season : 0);
 
-            if (_bundle.Summary == null || _bundle.Summary.Scoreboards == null || expectedSeasons.Count == 0)
+            bool noCompletedSeasonsIncomplete = _isIncompleteRun
+                && _bundle.Bootstrap != null
+                && _bundle.Summary != null
+                && _bundle.Summary.Scoreboards != null
+                && _bundle.Summary.SeasonsPlayed == 0
+                && expectedSeasons.Count == 0
+                && _replayedScores.Count == 0;
+
+            if (!noCompletedSeasonsIncomplete && (_bundle.Summary == null || _bundle.Summary.Scoreboards == null || expectedSeasons.Count == 0))
             { allSeasonsExact = false; finalSeasonExact = false; rawMismatches.Add("Missing summary scoreboards"); }
             if (seatsList.Count == 0) { allSeasonsExact = false; finalSeasonExact = false; }
 
-            bool finalSeasonVerified = false;
-            int finalSeasonSeatsVerified = 0;
+            bool finalSeasonVerified = noCompletedSeasonsIncomplete;
+            int finalSeasonSeatsVerified = noCompletedSeasonsIncomplete ? seatsList.Count : 0;
 
             for (int sIdx = 0; sIdx < expectedSeasons.Count; sIdx++)
             {

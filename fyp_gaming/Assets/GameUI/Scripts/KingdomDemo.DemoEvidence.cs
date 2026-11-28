@@ -180,6 +180,7 @@ namespace LuanShi
                 ObservationChars = !string.IsNullOrEmpty(rec.ObservationJson) ? rec.ObservationJson.Length : 0,
                 ObservationHash = rec.ObservationHash,
                 PromptVersion = rec.PromptVersion,
+                ProviderLabel = (_replayProviderProvenance ?? _replaySession?.ProviderProvenance)?.DisplayLabel,
                 SystemPrompt = rec.SystemPrompt,
                 UserPrompt = rec.UserPrompt,
                 PromptExcerpt = rec.PromptExcerpt,
@@ -265,10 +266,14 @@ namespace LuanShi
                 ?? "snapshot integrity not verified (no bootstrap snapshot)";
 
             var sb = new System.Text.StringBuilder();
+            ReplayProviderProvenance prov = _replayProviderProvenance ?? _replaySession?.ProviderProvenance;
             sb.AppendLine($"Run ID: {sum?.RunId ?? "unavailable"}");
+            sb.AppendLine($"Provider: {prov?.DisplayLabel ?? "unknown"}");
             sb.AppendLine($"Seed: {seedStr} | Profile: {profKey} | Lookup: {lookupStr}");
             sb.AppendLine($"Snapshot integrity: {snapStatus}");
             sb.AppendLine($"Provenance: {ReplayProvenanceLabels.PanelLine(_replayProvenance)}");
+            if (_replaySession.StoppedEarlyInRecording && !string.IsNullOrEmpty(_replaySession.StopReason))
+                sb.AppendLine($"Stop reason: {_replaySession.StopReason}");
             sb.AppendLine($"Rules: {_replaySession.ConciseRuleDifferencesLabel()}");
             sb.AppendLine($"Progress: {obsMatched}/{reqIdx} obs hashes matched (total {totalReq})");
             sb.AppendLine($"Actions: {_replaySession.AcceptedActionsReplayed}/{_replaySession.ExpectedAcceptedActions} accepted | " +

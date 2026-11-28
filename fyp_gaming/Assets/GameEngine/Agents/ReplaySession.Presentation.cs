@@ -81,11 +81,12 @@ namespace LuanShi.Engine
                     bool integrityVerified = _bundle?.Bootstrap != null && _bundle.Bootstrap.SnapshotIntegrityVerified;
                     if (stoppedEarly)
                     {
+                        string stopSuffix = !string.IsNullOrEmpty(_stopReason) ? $" ({_stopReason})" : "";
                         if (_providerFailuresReplayed > 0 || _invalidResponsesReplayed > 0)
-                            return "Stopped early (incomplete run; with turn/provider errors)";
-                        return integrityVerified
+                            return $"Stopped early (incomplete run; with turn/provider errors){stopSuffix}";
+                        return (integrityVerified
                             ? "Recorded segment matched — stopped early (incomplete run)"
-                            : "Recorded segment matched — stopped early (snapshot integrity not verified)";
+                            : "Recorded segment matched — stopped early (snapshot integrity not verified)") + stopSuffix;
                     }
                     if (_providerFailuresReplayed > 0 || _invalidResponsesReplayed > 0)
                     {
@@ -169,6 +170,10 @@ namespace LuanShi.Engine
             }
             if (isNote) return "Saved private strategic note (untrusted model data; 0 CP)";
             if (isEndTurn) return "Turn ended by model";
+            if (req.IsCancelled)
+                return string.IsNullOrEmpty(req.ResultError)
+                    ? "Interrupted / cancelled (not executed)"
+                    : $"Interrupted / cancelled (not executed: {req.ResultError})";
             if (req.IsProviderFailure)
                 return $"Provider failure ({req.ErrorKind})";
             if (req.IsEmptyResponse)
@@ -208,6 +213,10 @@ namespace LuanShi.Engine
                     ? "Recorded: saved private strategic note (0 CP)"
                     : $"Recorded: invalid strategic note ({rec.ResultError ?? "rejected"})";
             }
+            if (rec.IsCancelled)
+                return string.IsNullOrEmpty(rec.ResultError)
+                    ? "Recorded: interrupted / cancelled (not executed)"
+                    : $"Recorded: interrupted / cancelled (not executed: {rec.ResultError})";
             if (rec.IsProviderFailure)
                 return $"Recorded: provider failure ({rec.ErrorKind})";
             if (rec.IsEmptyResponse)
@@ -237,7 +246,7 @@ namespace LuanShi.Engine
             if (isNote)
                 return $"Saved private strategic note (not an order; {req.RecordedNoteText?.Length ?? 0} chars)";
             if (isEndTurn) return "Ended turn voluntarily";
-            if (req.IsProviderFailure || req.IsEmptyResponse || !replayedParseOk || parsedCmd == null)
+            if (req.IsCancelled || req.IsProviderFailure || req.IsEmptyResponse || !replayedParseOk || parsedCmd == null)
                 return req.IsStrategicNote ? "Invalid strategic note (not an order)" : (!string.IsNullOrEmpty(fallbackSummary) ? fallbackSummary : DescribeRequestAction(req));
             return DemoActionDescriber.DescribePlain(parsedCmd, ResolveSeatName, ResolveCityName, ResolveArmyName);
         }
@@ -313,7 +322,7 @@ namespace LuanShi.Engine
                     {
                         perSeat[fac.SeatId] = evt.ConsequencesSummary;
                     }
-                    else if (isInquiryOrNote || req.IsProviderFailure || !replayedParseOk || !replayedOk || isEndTurn)
+                    else if (isInquiryOrNote || req.IsCancelled || req.IsProviderFailure || !replayedParseOk || !replayedOk || isEndTurn)
                     {
                         perSeat[fac.SeatId] = DemoDisclosurePolicy.HiddenOpponentConsequence;
                     }

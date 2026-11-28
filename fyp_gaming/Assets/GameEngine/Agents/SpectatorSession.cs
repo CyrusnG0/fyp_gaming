@@ -297,19 +297,21 @@ namespace LuanShi.Engine
         /// and cancels the in-flight task (DropInflight), and Tick never reads a detached task, so
         /// its late response can never execute. Resume continues at the next seat boundary.
         /// </summary>
-        public void Stop()
+        public void Stop(string reason = "stopped by host")
         {
+            string stopReason = string.IsNullOrWhiteSpace(reason) ? "stopped by host" : reason;
             if (State == SpectatorState.Completed || State == SpectatorState.Failed) return;
             if (State == SpectatorState.NotStarted)
             {
                 State = SpectatorState.Paused;
-                _pauseReason = "stopped by host";
+                _pauseReason = stopReason;
+                _endedUtc = DateTime.UtcNow;
                 return;
             }
             if (State != SpectatorState.Running) return;
 
             if (_runner.State == RunnerState.Requesting || _runner.State == RunnerState.Executing)
-                _runner.Cancel("stopped by host");
+                _runner.Cancel(stopReason);
 
             if (_turnOpen)
             {
@@ -319,7 +321,8 @@ namespace LuanShi.Engine
             }
 
             State = SpectatorState.Paused;
-            _pauseReason = "stopped by host";
+            _pauseReason = stopReason;
+            _endedUtc = DateTime.UtcNow;
         }
 
         /// <summary>Continues a paused session from the next seat (or season) boundary.</summary>
