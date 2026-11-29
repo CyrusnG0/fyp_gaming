@@ -61,6 +61,8 @@ internal static partial class Harness
         if (args != null && Array.IndexOf(args, "--only-empty-retry") >= 0)
         {
             RunEmptyLengthRetry();
+            RunEmptyLengthRetryRich();
+            RunLiveConfigProbe();
             Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;
         }
@@ -163,6 +165,8 @@ internal static partial class Harness
         RunCityApproachScenario();
         RunFourFrontiers();
         RunEmptyLengthRetry();
+        RunEmptyLengthRetryRich();
+        RunLiveConfigProbe();
         RunCombatMovementRehearsal();
         RunReplayBootstrap();
         RunReplayPaidMatch();

@@ -12,10 +12,12 @@ internal static partial class Harness
         public string Provider => "fake";
         public string Model => "fake-model";
         public int Calls;
+        public readonly List<LlmRequest> Seen = new List<LlmRequest>();
         public readonly Queue<LlmResponse> Replies = new Queue<LlmResponse>();
         public Task<LlmResponse> SendAsync(LlmRequest request, CancellationToken ct)
         {
             Calls++;
+            Seen.Add(request);
             return Task.FromResult(Replies.Dequeue());
         }
     }
