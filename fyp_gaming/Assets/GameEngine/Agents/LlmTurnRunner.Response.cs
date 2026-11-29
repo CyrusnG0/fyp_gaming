@@ -198,6 +198,17 @@ namespace LuanShi.Engine
                 resultError = diagnostic;
                 if (budgetExhaustedEmpty)
                 {
+                    if (_config.RetryEmptyLengthOncePerTurn && !_emptyLengthRetriedThisTurn
+                        && InvalidThisTurn < _config.MaxInvalidPerTurn
+                        && string.Equals(response.FinishReason, "length", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _emptyLengthRetriedThisTurn = true;
+                        Status = "empty length-limited reply; retrying once";
+                        AddActivity("validation", Status);
+                        WriteRecord(flight, response, false, null, null, resultError);
+                        StartRequest();
+                        return;
+                    }
                     string why = LlmResponseDiagnostics.ReasoningConsumedBudget(
                         response, flight.MaxOutputTokens)
                         ? "output budget consumed by provider reasoning"

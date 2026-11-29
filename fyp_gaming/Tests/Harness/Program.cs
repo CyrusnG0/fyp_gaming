@@ -58,6 +58,13 @@ internal static partial class Harness
     {
         if (!TryApplyPromptVersionSwitch(args, out int promptExit)) return promptExit;
 
+        if (args != null && Array.IndexOf(args, "--only-empty-retry") >= 0)
+        {
+            RunEmptyLengthRetry();
+            Console.WriteLine(passed + " passed, " + failed + " failed");
+            return failed == 0 ? 0 : 1;
+        }
+
         if (args != null && Array.IndexOf(args, "--only-four-frontiers") >= 0)
         {
             RunFourFrontiers();
@@ -155,6 +162,7 @@ internal static partial class Harness
         RunCompactScenario();
         RunCityApproachScenario();
         RunFourFrontiers();
+        RunEmptyLengthRetry();
         RunCombatMovementRehearsal();
         RunReplayBootstrap();
         RunReplayPaidMatch();

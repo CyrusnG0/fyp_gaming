@@ -80,6 +80,7 @@ namespace LuanShi.Engine
         private int _season;
         private int? _historySeed;
         private bool _endTurnCalled;
+        private bool _emptyLengthRetriedThisTurn;
         private bool _costKnown;
         private bool _inputUnknown;
         private bool _outputUnknown;
@@ -214,6 +215,7 @@ namespace LuanShi.Engine
             FailureReason = null;
             EndReason = EndReason.None;
             _endTurnCalled = false;
+            _emptyLengthRetriedThisTurn = false;
             _generation++;
             _clock = Stopwatch.StartNew();
             AddActivity("turn", "Turn started.");

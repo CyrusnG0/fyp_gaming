@@ -71,9 +71,8 @@ namespace LuanShi.Engine
         }
 
         /// <summary>
-        /// True when retrying at the same output cap cannot be expected to produce an answer: the
-        /// provider hit the length limit and returned no content. The runner stops instead of
-        /// spending another request on the same doomed cap.
+        /// True when a response is empty and has exhausted the configured output budget.
+        /// The runner decides whether the configured retry policy permits another request.
         /// </summary>
         public static bool IsBudgetExhaustedEmpty(LlmResponse response, int maxOutputTokens)
             => ContentIsEmpty(response) && ReachedOutputBudget(response, maxOutputTokens);

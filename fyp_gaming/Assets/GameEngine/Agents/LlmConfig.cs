@@ -28,6 +28,9 @@ namespace LuanShi.Engine
         /// </summary>
         public string ReasoningEffort = "";
 
+        /// <summary>Opt-in: retry one empty length-limited reply per turn, within all existing budgets.</summary>
+        public bool RetryEmptyLengthOncePerTurn;
+
         /// <summary>
         /// Opt-in, default OFF. When true the advertised MOVEMENT OPTIONS use the diversified selection
         /// (captures first, then cells spread across directions and path costs) instead of the cheapest
@@ -284,6 +287,7 @@ namespace LuanShi.Engine
             if (!string.IsNullOrEmpty(ReasoningEffort))
                 sb.Append("; reasoning_effort=")
                   .Append(ReasoningEffortError == null ? ReasoningEffort : "invalid");
+            if (RetryEmptyLengthOncePerTurn) sb.Append("; retry_empty_length_once_per_turn=true");
             sb.Append("; max_total_requests=").Append(MaxTotalRequests.ToString(CultureInfo.InvariantCulture));
             sb.Append("; usd_per_mtok_in=").Append(Number(UsdPerMTokIn));
             sb.Append("; usd_per_mtok_out=").Append(Number(UsdPerMTokOut));
@@ -350,6 +354,8 @@ namespace LuanShi.Engine
                         break;
                     case "request_timeout_ms": RequestTimeoutMs = Int(field.Value, RequestTimeoutMs); break;
                     case "max_output_tokens": MaxOutputTokens = Int(field.Value, MaxOutputTokens); break;
+                    case "retry_empty_length_once_per_turn":
+                        RetryEmptyLengthOncePerTurn = Bool(field.Value, RetryEmptyLengthOncePerTurn); break;
                     case "max_total_requests": MaxTotalRequests = Int(field.Value, MaxTotalRequests); break;
                     case "usd_per_mtok_in": UsdPerMTokIn = Number(field.Value, UsdPerMTokIn); break;
                     case "usd_per_mtok_out": UsdPerMTokOut = Number(field.Value, UsdPerMTokOut); break;
