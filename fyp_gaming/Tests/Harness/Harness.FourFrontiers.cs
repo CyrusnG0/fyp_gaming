@@ -14,11 +14,13 @@ internal static partial class Harness
               && registered == scenario && scenario.Validate(DemoMap()).Count == 0,
             "new scenario is registered and fits the demo map");
         Check(scenario.Cities.Count == 6 && scenario.Cities.Count(c => string.IsNullOrEmpty(c.OwnerSeatId)) == 4
-              && scenario.Cities.Any(c => c.X == 5 && c.Z == 10)
-              && scenario.Cities.Any(c => c.X == 21 && c.Z == 10)
+              && scenario.Cities.Any(c => c.X == 5 && c.Z == 8)
+              && scenario.Cities.Any(c => c.X == 21 && c.Z == 8)
               && scenario.Cities.Any(c => c.X == 12 && c.Z == 8)
               && scenario.Cities.Any(c => c.X == 13 && c.Z == 8),
             "two capitals and four neutral cities occupy the intended locations");
+        Check(DemoMap().HexDistance(6, 8, 5, 8, 1) == 1 && DemoMap().HexDistance(20, 8, 21, 8, 1) == 1,
+            "the two outer neutral cities are one hex from their respective capitals");
 
         string plainSystem = PromptBuilder.RichSystemPromptFor(true, false, null, true, true, true);
         string version = PromptBuilder.RichDeliberationPromptVersion;
@@ -121,7 +123,7 @@ internal static partial class Harness
             engine.BeginSeason();
             var cfg = new LlmConfig { Provider = "fake", MaxRequestsPerTurn = 3, MaxActionsPerTurn = 3, MaxTotalRequests = 10 };
             var fake = new FakeLlmTransport();
-            fake.EnqueueSuccess("{\"type\":\"march\",\"target_id\":\"army-wei-2\",\"param_a\":5,\"param_b\":10}", 0, 100, 10);
+            fake.EnqueueSuccess("{\"type\":\"march\",\"target_id\":\"army-wei-2\",\"param_a\":5,\"param_b\":8}", 0, 100, 10);
             var recorder = new LlmRunRecorder(dir);
             var runner = new LlmTurnRunner(fake, cfg, recorder);
             var spectator = new SpectatorSession(engine, runner, 30, 5151, recorder);

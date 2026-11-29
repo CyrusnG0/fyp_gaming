@@ -19,8 +19,8 @@ namespace LuanShi.Engine
             {
                 new ScenarioCity { Id = "city-wei", Name = "Luoyang", X = 6, Z = 8, OwnerSeatId = "seat-0", Garrison = 500 },
                 new ScenarioCity { Id = "city-shu", Name = "Chengdu", X = 20, Z = 8, OwnerSeatId = "seat-1", Garrison = 500 },
-                new ScenarioCity { Id = "city-neutral-wei", Name = "Xuchang", X = 5, Z = 10, Garrison = 300 },
-                new ScenarioCity { Id = "city-neutral-shu", Name = "Jiangzhou", X = 21, Z = 10, Garrison = 300 },
+                new ScenarioCity { Id = "city-neutral-wei", Name = "Xuchang", X = 5, Z = 8, Garrison = 300 },
+                new ScenarioCity { Id = "city-neutral-shu", Name = "Jiangzhou", X = 21, Z = 8, Garrison = 300 },
                 new ScenarioCity { Id = "city-neutral-west", Name = "Central West", X = 12, Z = 8, Garrison = 300 },
                 new ScenarioCity { Id = "city-neutral-east", Name = "Wancheng", X = 13, Z = 8, Garrison = 300 },
             },
