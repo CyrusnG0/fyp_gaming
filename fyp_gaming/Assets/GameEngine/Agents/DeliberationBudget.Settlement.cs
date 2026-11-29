@@ -68,8 +68,10 @@ namespace LuanShi.Engine
         /// <summary>
         /// Account one reservation exactly once. Reported usage is charged as measured; a missing input or
         /// output usage charge falls back to that part's reserved upper bound and is recorded as unknown.
-        /// Usage above the reservation is recorded in full and halts further admission. A malformed
-        /// settlement is rejected without changing any counter, so the host can retry with valid values.
+        /// Usage above the reservation is recorded in full; a token-strict ledger halts further admission,
+        /// while a request-limited ledger records the halt and keeps admitting (tokens are not enforced
+        /// there). A malformed settlement is rejected without changing any counter, so the host can retry
+        /// with valid values.
         /// </summary>
         public DeliberationSettlementResult Settle(string reservationId, DeliberationSettlement usage)
         {
@@ -95,7 +97,8 @@ namespace LuanShi.Engine
                 // Only a model request reserves tokens. Inquiry and game-action settlements carry no
                 // token usage, so a missing usage field there is normal and never an accounting gap.
                 // Request-limited mode may dispatch with no token bound at all; measured usage is then
-                // recorded without an overrun, because nothing was reserved for it to exceed.
+                // recorded without an overrun, because nothing was reserved for it to exceed. When a
+                // bound does exist, an overrun is charged in full and halts only a token-strict ledger.
                 bool tokenBearing = reservation.Kind == DeliberationWorkKind.ModelRequest;
                 bool knownInput = tokenBearing && usage.InputTokens.HasValue;
                 bool knownOutput = tokenBearing && usage.OutputTokens.HasValue;
@@ -122,12 +125,18 @@ namespace LuanShi.Engine
 
                 if (overrun)
                 {
-                    Block(DeliberationDenyReason.TokenOverrun,
-                        "reported usage " + chargeInput + "/" + chargeOutput
+                    string message = "reported usage " + chargeInput + "/" + chargeOutput
                         + " exceeded the reservation " + reservation.ReservedInputTokens + "/"
                         + reservation.ReservedOutputTokens
-                        + "; the excess is recorded and further admission is halted.",
-                        reservation.SeatId, reservation.TurnToken);
+                        + "; the excess is recorded and ";
+                    if (_policy.TokenBudgetEnforced)
+                        Block(DeliberationDenyReason.TokenOverrun,
+                            message + "further admission is halted.",
+                            reservation.SeatId, reservation.TurnToken);
+                    else
+                        RecordHalt(DeliberationDenyReason.TokenOverrun,
+                            message + "admission continues because tokens are not enforced.",
+                            reservation.SeatId, reservation.TurnToken);
                 }
                 if (usageUnknown)
                 {

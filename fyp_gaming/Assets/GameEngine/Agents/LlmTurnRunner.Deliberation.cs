@@ -158,14 +158,19 @@ namespace LuanShi.Engine
         private static int NonNegative(int value) => value < 0 ? 0 : value;
 
         /// <summary>
-        /// Reservation hint only: <see cref="LlmConfig.DeliberationInputTokenBound"/> and the output cap
-        /// size the ledger reservation. Neither is an enforced token cap; real usage is whatever the
-        /// provider reports and is settled afterwards. Request counts and wall time are the limits.
+        /// Reservation hint only: <see cref="LlmConfig.DeliberationInputTokenBound"/> and
+        /// <see cref="LlmConfig.DeliberationOutputTokenBound"/> (falling back to
+        /// <see cref="LlmConfig.MaxOutputTokens"/>) size the ledger reservation. None of them is an
+        /// enforced token cap; real usage is whatever the provider reports and is settled afterwards.
+        /// Reported output tokens include reasoning tokens, so the output bound needs that headroom.
+        /// Request counts and wall time are the limits.
         /// </summary>
         private DeliberationTokenBounds DeliberationRequestBounds()
         {
             int input = Math.Max(0, _config.DeliberationInputTokenBound);
-            int output = Math.Max(0, _config.MaxOutputTokens);
+            int output = _config.DeliberationOutputTokenBound > 0
+                ? _config.DeliberationOutputTokenBound
+                : Math.Max(0, _config.MaxOutputTokens);
             return input == 0 && output == 0
                 ? DeliberationTokenBounds.None
                 : DeliberationTokenBounds.Of(input, output);

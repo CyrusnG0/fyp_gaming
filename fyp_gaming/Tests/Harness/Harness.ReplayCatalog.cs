@@ -226,6 +226,41 @@ internal static partial class Harness
         CatCheck(replay.EventFeed.All(e => !e.StatementText().Contains("RZ-")),
             "the main-view statement never includes the provider reasoning text");
 
+        // Back rewinds by rebuilding the bootstrap; forward can then replay the same run again.
+        int completedAt = replay.CurrentRequestIndex;
+        CatCheck(replay.StepBackRequest(), "back rewinds a completed replay one request");
+        CatCheck(replay.CurrentRequestIndex == completedAt - 1 && !replay.IsCompleted
+                 && replay.State == ReplayState.Paused && replay.EventFeed.Count == completedAt - 1
+                 && replay.FinalReport == null,
+            "back lands paused one request earlier and clears the completion report");
+        replay.RunToCompletion();
+        CatCheck(replay.IsCompleted && replay.EventFeed.Count == completedAt
+                 && replay.AcceptedActionsReplayed == 1 && replay.EngineRejectionsReplayed == 1,
+            "forward replay after back restores completion and the recorded outcomes");
+        var freshReplay = new ReplaySession(bundle) { PauseOnDivergence = false };
+        CatCheck(!freshReplay.CanStepBack && !freshReplay.StepBackRequest()
+                 && freshReplay.CurrentRequestIndex == 0,
+            "back is unavailable before the first request");
+        var rewindOne = new ReplaySession(bundle) { PauseOnDivergence = false };
+        rewindOne.StepRequest();
+        CatCheck(rewindOne.CanStepBack && rewindOne.StepBackRequest()
+                 && rewindOne.CurrentRequestIndex == 0 && rewindOne.EventFeed.Count == 0
+                 && rewindOne.State == ReplayState.Paused,
+            "back to the first request clears the feed and pauses");
+        var rewindScores = rewindOne.CurrentScores();
+        var freshScores = freshReplay.CurrentScores();
+        bool scoresRestored = rewindScores.Count == freshScores.Count;
+        for (int i = 0; scoresRestored && i < rewindScores.Count; i++)
+        {
+            var a = rewindScores[i];
+            var b = freshScores[i];
+            scoresRestored = a.SeatId == b.SeatId && a.Cities == b.Cities && a.Gold == b.Gold
+                && a.Food == b.Food && a.Population == b.Population && a.Garrison == b.Garrison;
+        }
+        CatCheck(scoresRestored && rewindOne.Engine.State.FindCity("city-wei").GarrisonType
+                 == freshReplay.Engine.State.FindCity("city-wei").GarrisonType,
+            "back restores the bootstrap engine state");
+
         CatalogProvenanceOnDisk(root, runId);
 
         // The same files with the unit-types identity stripped do not silently replay under the new vocabulary.

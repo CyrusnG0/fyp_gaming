@@ -351,10 +351,41 @@ namespace LuanShi.Engine
                     "provider_char_limit", out report);
                 if (sysLen + zero.Length <= charLimit) return zero;
             }
-            return BuildSpatialCandidate(opts, observation, options, recentHistory, requestsLeft,
+            string smallest = BuildSpatialCandidate(opts, observation, options, recentHistory, requestsLeft,
                 actionsLeft, movement, spatial, version, sysLen, charLimit, memories, inquiryResult,
                 persona, attackNotice, retained, note, zeroCaps, false, 0, 0, 0,
-                "provider_char_limit", out report);
+                "provider_char_limit", out SpatialTruncationReport smallestReport);
+            if (sysLen + smallest.Length <= charLimit)
+            {
+                report = smallestReport;
+                return smallest;
+            }
+
+            // The spatial and movement sections are already at their floor, so the only removable
+            // context left is the oldest feedback history. Drop it from the front until the prompt
+            // fits; a prompt that still cannot fit is returned and rejected by the runner's final
+            // check. Trimming only happens after every other candidate overflowed, so prompts under
+            // the limit stay byte-identical.
+            if (recentHistory != null && recentHistory.Count > 0)
+            {
+                var trimmed = new List<string>(recentHistory.Count);
+                for (int drop = 1; drop <= recentHistory.Count; drop++)
+                {
+                    trimmed.Clear();
+                    for (int i = drop; i < recentHistory.Count; i++) trimmed.Add(recentHistory[i]);
+                    string candidate = BuildSpatialCandidate(opts, observation, options, trimmed,
+                        requestsLeft, actionsLeft, movement, spatial, version, sysLen, charLimit,
+                        memories, inquiryResult, persona, attackNotice, retained, note, zeroCaps,
+                        false, 0, 0, 0, "provider_char_limit", out SpatialTruncationReport trimReport);
+                    if (sysLen + candidate.Length <= charLimit)
+                    {
+                        report = trimReport;
+                        return candidate;
+                    }
+                }
+            }
+            report = smallestReport;
+            return smallest;
         }
 
         private static bool TryBinarySearchMoveLimit(SpatialContextOptions opts, Observation observation,

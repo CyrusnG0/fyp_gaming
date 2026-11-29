@@ -251,5 +251,27 @@ namespace LuanShi.Engine
               .Append(Percent(BalanceConfig.DesertionTroopLossPct + BalanceConfig.WinterDesertionExtraTroopLoss))
               .Append(" in winter).\n");
         }
+
+        /// <summary>
+        /// Short replacement for the full action reference when
+        /// <see cref="LlmConfig.ReferenceViaLookup"/> defers the tables to <c>manual_lookup</c>. The
+        /// candidate list still carries each order's command-point cost and affordability; the
+        /// per-order manual topics carry the same numbers as the full reference.
+        /// </summary>
+        public static string ActionReferenceLookupPointer()
+            => "\n\nACTION REFERENCE (deferred; the engine is authoritative):\n"
+             + "- The candidate list shows every enabled order with its command-point cost and whether it looks affordable.\n"
+             + "- For exact effects and costs, use manual_lookup before committing. Topics: turn_and_command_points, levy_tax, lighten_labor, reclaim, recruit, train, fortify, relief, march, attack_army, attack_city, research, diplomacy, movement, seasonal_economy, army_supply, unit_type_modifiers.\n"
+             + "- A rejected order costs nothing but uses a request.\n";
+
+        /// <summary>
+        /// Short replacement for the full unit-type table when
+        /// <see cref="LlmConfig.ReferenceViaLookup"/> defers it to <c>manual_lookup</c>. The candidate
+        /// list still offers one recruit entry per available type and notes research gates.
+        /// </summary>
+        public static string UnitTypesLookupPointer()
+            => "\n\nUNIT TYPES (deferred; the engine is authoritative):\n"
+             + "- recruit accepts args.unit_type infantry, archer, cavalry or siege. The candidate list already offers one entry per available type and notes any research gate.\n"
+             + "- For exact recruit gold, upkeep, movement and type modifiers, use manual_lookup topic \"unit_type_modifiers\".\n";
     }
 }

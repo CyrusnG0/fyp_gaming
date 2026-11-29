@@ -50,7 +50,11 @@ namespace LuanShi.Engine
                 ? 0 : input.LatestInquiryResult.Length;
             report.InquiryKeptChars = report.InquiryOriginalChars;
 
-            int totalEvents = obs.Events.Count;
+            int totalEvents = obs.PromptEventTotal >= 0 ? obs.PromptEventTotal : obs.Events.Count;
+            // A prompt view may already hold only the configured window; never report or request more
+            // than it carries while still reporting the original total as available.
+            if (obs.PromptEventCap > 0) events = Math.Min(events, obs.PromptEventCap);
+            events = Math.Min(events, obs.Events.Count);
             string eventNote = totalEvents > events ? "older events: use search_history" : null;
             if (level >= 4 && eventNote != null)
                 eventNote += "; further reduced for the prompt-size ceiling";

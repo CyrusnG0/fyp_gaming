@@ -328,8 +328,14 @@ namespace LuanShi.Engine
                 ? PromptBuilder.DiplomacyMessagesSection(observation) : null;
             if (diplomacy) observation = PromptBuilder.ProjectDiplomacyObservation(observation);
 
+            // Window the prompt's event list before anything reads it. The full observation stays in
+            // the host/log; older events remain available through search_history.
+            int promptEventCap = _config.PromptObservationEvents > 0
+                ? _config.PromptObservationEvents : PromptBuilder.MaxPromptObservationEvents;
+            observation = PromptBuilder.PromptObservationView(observation, promptEventCap);
+
             // The prompt carries a bounded event history; record exactly that same JSON, not the full one.
-            string observationJson = PromptBuilder.BoundedObservationJson(observation);
+            string observationJson = PromptBuilder.BoundedObservationJson(observation, promptEventCap);
             // The private result is consumed by exactly this prompt; it never survives into a
             // later seat's request or a recreated turn.
             string inquiryResult = TakePendingInquiryResult();
@@ -371,10 +377,15 @@ namespace LuanShi.Engine
                 schemaHash = PromptBuilder.ActionReferenceHash(system);
             }
             bool actionReference = planning && _config.EnableActionReference;
+            bool deferReference = _config.ReferenceViaLookup
+                && (DeliberationActive || _config.EnableManualLookup);
             if (actionReference)
             {
-                system += PromptBuilder.ActionReferenceAddendum(observation?.Balance, attackOn, research,
-                    diplomacy, _config.EnableGarrisonConversion, assaultRatioRule, UnitTypesActive);
+                if (deferReference)
+                    system += PromptBuilder.ActionReferenceLookupPointer();
+                else
+                    system += PromptBuilder.ActionReferenceAddendum(observation?.Balance, attackOn, research,
+                        diplomacy, _config.EnableGarrisonConversion, assaultRatioRule, UnitTypesActive);
                 promptVersion += PromptBuilder.ActionReferenceVersionSuffix;
                 schemaHash = PromptBuilder.ActionReferenceHash(system);
             }
@@ -387,8 +398,11 @@ namespace LuanShi.Engine
             bool unitTypes = UnitTypesActive;
             if (unitTypes)
             {
-                system = PromptBuilder.ApplyUnitTypes(system, observation?.Balance, attackOn,
-                    _config.EnableGarrisonConversion, assaultRatioRule);
+                if (deferReference)
+                    system += PromptBuilder.UnitTypesLookupPointer();
+                else
+                    system = PromptBuilder.ApplyUnitTypes(system, observation?.Balance, attackOn,
+                        _config.EnableGarrisonConversion, assaultRatioRule);
                 promptVersion += PromptBuilder.UnitTypesVersionSuffix;
                 schemaHash = PromptBuilder.GarrisonConversionHash(system);
                 options = ActionCatalogue.ExpandRecruitTypes(options, observation);
@@ -400,8 +414,10 @@ namespace LuanShi.Engine
                 schemaHash = PromptBuilder.GarrisonConversionHash(system);
                 ActionCatalogue.AppendGarrisonConversions(options, observation);
             }
+            int promptMemoryChars = _config.PromptMemoryChars > 0
+                ? _config.PromptMemoryChars : LlmMemoryRetriever.DefaultMaxChars;
             IReadOnlyList<LlmMemory> relevantMemories = LlmMemoryRetriever.Select(
-                _memories, observation, options);
+                _memories, observation, options, promptMemoryChars);
             int requestsLeft = RemainingRequests();
             // In deliberation mode the action budget means accepted actions, not attempts.
             int actionsLeft = deliberation

@@ -75,6 +75,7 @@ Deliberation-only settings (all ignored while the feature is off):
 | `max_retained_inquiry_results` | `4` | Earlier bounded inquiry results kept per seat |
 | `inquiry_max_response_chars` | `16000` | Serialized result cap; too-large results are replaced, never retried blindly |
 | `deliberation_input_token_bound` | `0` | Reservation hint for the ledger only; **not an enforced token cap** (nothing is truncated or refused because of it; real usage is settled from the provider report) |
+| `deliberation_output_token_bound` | `0` | Output reservation hint; `0` falls back to `max_output_tokens`. Reported output includes reasoning tokens, so a reasoning-enabled run needs headroom here |
 | `max_deliberation_turn_millis` | `0` | Per-turn wall-time cap; also stops an in-flight request (`TurnTimeLimit`); `0` = none |
 
 Accounting semantics:
@@ -86,6 +87,10 @@ Accounting semantics:
 - In deliberation mode the action budget counts **accepted** actions, not attempts. A rejected
   order releases its reservation and does not consume an accepted-action slot. Feature-off keeps
   the historical attempt-based counter (an accepted/rejected submit both count).
+- Reported token overruns are charged in full. A token-strict ledger halts admission on an overrun;
+  a request-limited ledger records the halt but keeps admitting, because tokens are not the enforced
+  bound there. Reasoning tokens count toward reported output, so raise the output reservation for a
+  reasoning model instead of lowering the visible-output cap.
 - Every provider request, tool dispatch and action dispatch is admitted, `MarkDispatched` before
   the work, and settled (or cancelled after a denial) exactly once, including failures,
   timeouts and host cancellation. Notes and results never cross seats or matches.

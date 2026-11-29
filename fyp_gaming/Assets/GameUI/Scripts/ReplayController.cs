@@ -141,6 +141,10 @@ namespace LuanShi
             {
                 ReplayStepRequest();
             }
+            else if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.Comma))
+            {
+                ReplayStepBack();
+            }
             else if (Input.GetKeyDown(KeyCode.S))
             {
                 ReplayStepSeason();
@@ -229,6 +233,22 @@ namespace LuanShi
             if (_replaySession == null) return;
             _replaySession.StepRequest();
             _replaySyncedRequestIndex = _replaySession.CurrentRequestIndex;
+            RefreshReplayView();
+            SyncSpectatorArmyVisuals();
+        }
+
+        void ReplayStepBack()
+        {
+            if (_replaySession == null || !_replaySession.CanStepBack) return;
+            // Back is a paused operation; never let the auto-tick race the rebuild.
+            _replaySession.Pause();
+            jsonFeed.Clear();
+            if (!_replaySession.StepBackRequest()) return;
+            // The rewind rebuilds the engine from the bootstrap; drop the stale reference.
+            engine = _replaySession.Engine;
+            _replaySyncedRequestIndex = _replaySession.CurrentRequestIndex;
+            _replayFinalReportLogged = false;
+            ApplyReplayVisuals();
             RefreshReplayView();
             SyncSpectatorArmyVisuals();
         }

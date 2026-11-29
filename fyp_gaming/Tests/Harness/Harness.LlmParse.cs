@@ -129,10 +129,16 @@ internal static partial class Harness
         CheckRejected("raw newline in reason", "{\"type\":\"end_turn\",\"reason\":\"a\nb\"}");
         CheckRejected("escaped control char", "{\"type\":\"end_turn\",\"reason\":\"a\\u0001b\"}");
         CheckRejected("NUL escape", "{\"type\":\"end_turn\",\"reason\":\"a\\u0000b\"}");
-        CheckRejected("reason too long",
+        var longReason = LlmActionParser.Parse(
             "{\"type\":\"end_turn\",\"reason\":\"" + new string('r', 201) + "\"}");
-        CheckRejected("summary too long",
+        Check(longReason.Ok && longReason.Action != null
+              && longReason.Action.Reason.Length == LlmActionParser.MaxTextLength,
+            "accept: a 201-char reason is truncated to the stored bound");
+        var longSummary = LlmActionParser.Parse(
             "{\"type\":\"end_turn\",\"summary\":\"" + new string('s', 201) + "\"}");
+        Check(longSummary.Ok && longSummary.Action != null
+              && longSummary.Action.Summary.Length == LlmActionParser.MaxTextLength,
+            "accept: a 201-char summary is truncated to the stored bound");
         CheckRejected("target too long",
             "{\"type\":\"levy_tax\",\"target_id\":\"" + new string('c', 201) + "\"}");
         CheckRejected("target control char", "{\"type\":\"levy_tax\",\"target_id\":\"city\\u0001\"}");
@@ -303,7 +309,7 @@ internal static partial class Harness
         Check(system == PromptBuilder.SystemPrompt(), "system prompt is deterministic");
 
         string user = PromptBuilder.UserPrompt(observation, options, history, 4, 3);
-        Check(user.Contains(observation.ToJson()),
+        Check(user.Contains(PromptBuilder.BoundedObservationJson(observation)),
             "user prompt contains the seat-filtered observation JSON");
         Check(user.Contains("<<<BEGIN_UNTRUSTED_OBSERVATION_JSON>>>")
               && user.Contains("<<<END_UNTRUSTED_OBSERVATION_JSON>>>"),
