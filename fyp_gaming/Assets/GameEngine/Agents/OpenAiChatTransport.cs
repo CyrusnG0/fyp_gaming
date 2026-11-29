@@ -97,6 +97,9 @@ namespace LuanShi.Engine
                             return LlmResponse.Failure(LlmErrorKind.Malformed, "response too large", latency,
                                 null, status);
                         }
+                        // Headers can arrive long before a non-streaming completion finishes, so the
+                        // recorded latency is the time to the complete body.
+                        latency = (int)Math.Min(int.MaxValue, clock.ElapsedMilliseconds);
                         if (!response.IsSuccessStatusCode)
                             return FailureForStatus(status, latency, body);
                         return ParseSuccess(body, latency, response);

@@ -128,6 +128,7 @@ internal static partial class Harness
         RunLlmMovement();
         RunLlmMovementPrompts();
         RunLlmMovementStale();
+        RunStallUsageTruth();
         RunFakeTurnPlan();
         RunFeedbackPolicy();
         RunLlmTerminal();

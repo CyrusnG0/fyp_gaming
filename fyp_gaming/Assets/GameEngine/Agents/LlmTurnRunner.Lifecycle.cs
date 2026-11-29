@@ -80,6 +80,8 @@ namespace LuanShi.Engine
                 AbandonDeliberationProvider(flight, DeliberationCancelReason.Cancelled);
                 var cancelled = LlmResponse.Failure(LlmErrorKind.Cancelled, FailureReason,
                     ElapsedMs(flight));
+                // The request was dispatched and may have been billed: its usage is unknown, not zero.
+                TrackUsage(cancelled);
                 WriteRecord(flight, cancelled, false, null, null, FailureReason);
             }
         }

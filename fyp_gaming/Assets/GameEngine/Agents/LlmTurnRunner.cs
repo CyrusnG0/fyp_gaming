@@ -238,6 +238,7 @@ namespace LuanShi.Engine
                 var expired = LlmResponse.Failure(LlmErrorKind.Timeout, "turn time limit reached",
                     ElapsedMs(flight));
                 SettleDeliberationProvider(flight, null);
+                TrackUsage(expired);
                 FinishLimit("turn time limit reached", EndReason.TurnTimeLimit);
                 // No provider response arrived: finish reason and usage are recorded as unknown.
                 WriteRecord(flight, expired, false, null, null, "turn time limit reached");
@@ -248,6 +249,7 @@ namespace LuanShi.Engine
                 var timeout = LlmResponse.Failure(LlmErrorKind.Timeout, "request timed out",
                     ElapsedMs(flight));
                 SettleDeliberationProvider(flight, null);
+                TrackUsage(timeout);
                 FinishFailed("request timed out", EndReason.RequestTimeout);
                 WriteRecord(flight, timeout, false, null, null, "request timed out");
                 return;
