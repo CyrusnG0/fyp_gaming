@@ -19,10 +19,11 @@ namespace LuanShi.LoopPilot
     {
         private const string Usage =
             "LuanShi loop pilot\n" +
-            "  run --config <cfg.json> --out <dir> --seasons <n> --seed <n> --ledger <name> --allow-live\n" +
+            "  run --config <cfg.json> --out <dir> --seasons <n> --seed <n> --ledger <name> --ledger-file <path> --ledger-allowance <n> --allow-live\n" +
             "      [--balance standard|food-easy] [--label <text>]\n" +
             "  report <run-dir> [<run-dir> ...]\n" +
-            "--ledger names the request allowance this run bills to; it is printed and recorded.\n";
+            "--ledger names the request allowance this run bills to; --ledger-file keeps its running total and\n" +
+            "refuses a run whose request cap exceeds what is left of --ledger-allowance.\n";
 
         private static int Main(string[] args)
         {
@@ -32,6 +33,7 @@ namespace LuanShi.LoopPilot
                 if (args[0] == "report") return PilotReport.Run(args.Skip(1).ToArray());
                 if (args[0] == "run") return Run(args);
                 if (args[0] == "validate" && args.Length == 2) return Validate(args[1]);
+                if (args[0] == "ledger-selftest") return LedgerSelfTest();
                 if (args[0] == "compare-config" && args.Length == 3) return CompareConfig(args[1], args[2]);
             }
             catch (Exception ex)
@@ -56,7 +58,10 @@ namespace LuanShi.LoopPilot
             int seasons = int.Parse(Opt(args, "--seasons", "0"), CultureInfo.InvariantCulture);
             int seed = int.Parse(Opt(args, "--seed", "0"), CultureInfo.InvariantCulture);
             bool live = Array.IndexOf(args, "--allow-live") >= 0;
-            if (configPath == null || outDir == null || string.IsNullOrWhiteSpace(ledger) || seasons < 1 || seed == 0)
+            string ledgerFile = Opt(args, "--ledger-file");
+            int allowance = int.Parse(Opt(args, "--ledger-allowance", "0"), CultureInfo.InvariantCulture);
+            if (configPath == null || outDir == null || string.IsNullOrWhiteSpace(ledger) || seasons < 1 || seed == 0
+                || string.IsNullOrWhiteSpace(ledgerFile) || allowance < 1)
             { Console.WriteLine(Usage); return 2; }
             if (!live) { Console.WriteLine("refused: this tool sends real provider requests; pass --allow-live to confirm"); return 2; }
 
@@ -68,6 +73,9 @@ namespace LuanShi.LoopPilot
             problems.AddRange(cfg.ValidateExperiment());
             problems.AddRange(cfg.ReflectionLoopStartupErrors());
             if (problems.Count > 0) { Console.WriteLine("refused: " + string.Join(", ", problems)); return 2; }
+
+            string ledgerRefusal = RequestLedger.Reserve(ledgerFile, ledger, allowance, cfg.MaxTotalRequests, out string reservationId);
+            if (ledgerRefusal != null) { Console.WriteLine("refused: " + ledgerRefusal); return 2; }
 
             BalanceProfile balance = Opt(args, "--balance", "standard") == "food-easy" ? BalanceProfile.FoodEasy : BalanceProfile.Standard;
             var engine = new GameEngine(seed, "loop-pilot-" + seed, balance);
@@ -83,7 +91,9 @@ namespace LuanShi.LoopPilot
             var session = new SpectatorSession(engine, runner, seasons, seed, recorder);
             recorder.WriteReplayBootstrap(engine, seed, cfg, Opt(args, "--label", "loop-pilot"), "spectator", seasons);
 
-            Console.WriteLine("LOOP-PILOT run " + runner.RunId + " bills to ledger '" + ledger + "'");
+            Console.WriteLine("LOOP-PILOT run " + runner.RunId + " bills to ledger '" + ledger + "' (allowance " + allowance
+                + "; this run's hard request cap " + cfg.MaxTotalRequests + ")");
+            Console.WriteLine("LOOP-PILOT headless engine-harness run (not Unity-verified footage)");
             Console.WriteLine("LOOP-PILOT config: " + cfg.Redacted());
             Console.WriteLine("LOOP-PILOT reflection loop: " + (cfg.ReflectionLoopActive ? "ON (notes are protocol-requested)" : "OFF")
                 + "; provider=" + transport.Provider + " model=" + transport.Model + "; seasons=" + seasons + " seed=" + seed);
@@ -97,6 +107,7 @@ namespace LuanShi.LoopPilot
             }
             if (session.State == SpectatorState.Running) session.Stop();
             SpectatorSummary.Write(outDir, session, cfg, transport, runner);
+            Console.WriteLine("LOOP-PILOT ledger '" + ledger + "': " + RequestLedger.Finish(ledgerFile, ledger, reservationId, runner.RunId, runner.TotalRequests, allowance));
             Console.WriteLine("LOOP-PILOT state=" + session.State + " pause_reason=" + (session.PauseReason ?? "") + " seasons_played="
                 + session.SeasonsPlayed + " total_requests=" + runner.TotalRequests
                 + " input_tokens=" + runner.TotalInputTokens + " output_tokens=" + runner.TotalOutputTokens);
@@ -111,6 +122,30 @@ namespace LuanShi.LoopPilot
             }
             else Console.WriteLine("LOOP-PILOT replay: could not open (" + opened.Status + ": " + opened.Message + ")");
             return PilotReport.Run(new[] { outDir });
+        }
+
+        // Offline check of the request-ledger guard (no provider, no key): a 50 + 50 pair fits 100, a third run does not.
+        private static int LedgerSelfTest()
+        {
+            string file = Path.Combine(Path.GetTempPath(), "loop-ledger-selftest-" + Guid.NewGuid().ToString("N") + ".jsonl");
+            try
+            {
+                bool ok = true;
+                string r1 = RequestLedger.Reserve(file, "t", 100, 50, out string id1);
+                ok &= r1 == null;
+                string tooBig = RequestLedger.Reserve(file, "t", 100, 51 + 50, out _);
+                ok &= tooBig != null;
+                RequestLedger.Finish(file, "t", id1, "run-a", 31, 100);
+                string r2 = RequestLedger.Reserve(file, "t", 100, 50, out string id2);
+                ok &= r2 == null;
+                string r3 = RequestLedger.Reserve(file, "t", 100, 50, out _);
+                ok &= r3 != null;
+                string other = RequestLedger.Reserve(file, "other-ledger", 100, 50, out _);
+                ok &= other == null;
+                Console.WriteLine("ledger self-test: " + (ok ? "OK (50 reserved, 31 used, second 50 fits, third refused, other ledger independent)" : "FAILED"));
+                return ok ? 0 : 1;
+            }
+            finally { try { File.Delete(file); } catch (IOException) { } }
         }
 
         private static int Validate(string path)

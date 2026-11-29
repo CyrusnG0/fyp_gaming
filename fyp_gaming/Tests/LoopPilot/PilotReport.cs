@@ -21,7 +21,7 @@ namespace LuanShi.LoopPilot
             public string Seat; public int Season; public string Stage; public long? In, Out;
             public bool ParseOk; public string Command; public bool? ResultOk; public string Finish;
             public string ErrorKind; public int ContentChars; public string Inquiry; public string NoteEvent;
-            public string NoteText; public bool NoteDelivered; public bool DiffPresent;
+            public string NoteText; public bool NoteDelivered; public bool DiffPresent; public string ActionType; public bool HasReason;
         }
 
         public static int Run(string[] dirs)
@@ -54,6 +54,7 @@ namespace LuanShi.LoopPilot
                     Command = Str(e, "command_json"), Finish = Str(e, "finish_reason"), ErrorKind = Str(e, "error_kind"),
                     ContentChars = (int)(Num(e, "content_chars") ?? 0), Inquiry = Str(e, "inquiry_tool"), Stage = "off",
                 };
+                if (!string.IsNullOrEmpty(row.Command)) ReadCommand(row);
                 if (e.TryGetProperty("result_ok", out JsonElement ro) && (ro.ValueKind == JsonValueKind.True || ro.ValueKind == JsonValueKind.False))
                     row.ResultOk = ro.ValueKind == JsonValueKind.True;
                 if (e.TryGetProperty("loop", out JsonElement loop))
@@ -97,24 +98,56 @@ namespace LuanShi.LoopPilot
                 Console.WriteLine("  THINK requests that carried the previous note: " + thinks.Count(r => r.NoteDelivered) + " of " + thinks.Count);
                 ReportNoteReference(rows);
             }
+            ReportActionMix(rows);
             ReportTurnEnds(Path.ChangeExtension(records, null) + "-exchanges.ndjson");
         }
 
+        private static void ReadCommand(Row row)
+        {
+            try
+            {
+                using JsonDocument doc = JsonDocument.Parse(row.Command);
+                row.ActionType = Str(doc.RootElement, "type");
+                row.HasReason = !string.IsNullOrWhiteSpace(Str(doc.RootElement, "reason"));
+            }
+            catch (JsonException) { }
+        }
+
+        // Orders sent per seat by type, plus how many carried a model-authored reason.
+        private static void ReportActionMix(List<Row> rows)
+        {
+            Console.WriteLine("  action mix (orders sent, per seat):");
+            foreach (var seat in rows.Where(r => !string.IsNullOrEmpty(r.ActionType)).GroupBy(r => r.Seat ?? "?").OrderBy(g => g.Key, StringComparer.Ordinal))
+                Console.WriteLine("    " + seat.Key + ": " + string.Join(", ", seat.GroupBy(r => r.ActionType).OrderBy(g => g.Key, StringComparer.Ordinal)
+                    .Select(g => g.Key + " x" + g.Count())) + "  (with a model-authored reason: " + seat.Count(r => r.HasReason) + " of " + seat.Count() + ")");
+        }
+
+        // Per seat per season: did the THINK note repeat a 5-word run of the seat's previous saved note.
+        // Only the overlap (not the whole note) is quoted. HEURISTIC; the notes are protocol-requested.
         private static void ReportNoteReference(List<Row> rows)
         {
             var previous = new Dictionary<string, string>();
             int builds = 0, comparable = 0;
+            Console.WriteLine("  note-reference table (HEURISTIC; THINK notes are protocol-requested):");
+            Console.WriteLine("    seat    season  prev_chars  think_chars  builds_on_previous   overlap (longest shared word run)");
             foreach (Row r in rows)
             {
-                if (r.Stage == "think" && r.NoteEvent == "saved" && previous.TryGetValue(r.Seat, out string prev) && !string.IsNullOrEmpty(prev))
+                if (r.Stage == "think" && r.NoteEvent == "saved")
                 {
-                    comparable++;
-                    if (LoopMetrics.BuildsOnPreviousNote(prev, r.NoteText)) builds++;
+                    previous.TryGetValue(r.Seat ?? "", out string prev);
+                    bool has = !string.IsNullOrEmpty(prev);
+                    bool yes = has && LoopMetrics.BuildsOnPreviousNote(prev, r.NoteText);
+                    string quote = has ? LoopMetrics.LongestSharedRun(prev, r.NoteText) : null;
+                    if (quote != null && quote.Length > 160) quote = quote.Substring(0, 160) + "...";
+                    if (has) { comparable++; if (yes) builds++; }
+                    Console.WriteLine("    " + (r.Seat ?? "?").PadRight(7) + " " + r.Season.ToString(CultureInfo.InvariantCulture).PadRight(7)
+                        + " " + (prev?.Length ?? 0).ToString(CultureInfo.InvariantCulture).PadRight(11)
+                        + " " + (r.NoteText?.Length ?? 0).ToString(CultureInfo.InvariantCulture).PadRight(12)
+                        + " " + (has ? (yes ? "yes" : "no") : "n/a (no earlier note)").PadRight(20) + (quote != null ? "\"" + quote + "\"" : ""));
                 }
-                if (r.NoteEvent == "saved") previous[r.Seat] = r.NoteText;
+                if (r.NoteEvent == "saved") previous[r.Seat ?? ""] = r.NoteText;
             }
-            Console.WriteLine("  note-reference rate (HEURISTIC: THINK note repeats a 5-word run of the seat's previous note): "
-                + builds + " of " + comparable + " comparable THINK notes");
+            Console.WriteLine("  note-reference rate: " + builds + " of " + comparable + " comparable THINK notes");
         }
 
         private static void ReportTurnEnds(string exchanges)
@@ -122,24 +155,43 @@ namespace LuanShi.LoopPilot
             if (!File.Exists(exchanges)) return;
             var ends = new Dictionary<string, int>();
             var closes = new Dictionary<string, int>();
-            int turns = 0;
+            int turns = 0, failedTurns = 0, closesInOutage = 0, closesCompletedInOutage = 0, closeFailsNotCounted = 0;
+            bool outage = false;
             foreach (string line in File.ReadLines(exchanges))
             {
                 if (!line.Contains("\"exchange_event\":\"turn_end\"")) continue;
                 using JsonDocument doc = JsonDocument.Parse(line);
                 JsonElement e = doc.RootElement;
                 turns++;
-                string reason = (Str(e, "end_reason") ?? "?") + (Str(e, "stop_ceiling") != null ? " [" + Str(e, "stop_ceiling") + "]" : "");
+                string endReason = Str(e, "end_reason") ?? "?";
+                string reason = endReason + (Str(e, "stop_ceiling") != null ? " [" + Str(e, "stop_ceiling") + "]" : "");
                 ends[reason] = ends.TryGetValue(reason, out int n) ? n + 1 : 1;
+                bool turnFailed = endReason.IndexOf("fail", StringComparison.OrdinalIgnoreCase) >= 0
+                    || endReason.IndexOf("provider", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (turnFailed) { failedTurns++; outage = true; }
                 if (e.TryGetProperty("loop_turn", out JsonElement lt) && lt.TryGetProperty("closing", out JsonElement c))
                 {
                     string o = Str(c, "outcome") ?? "?";
                     closes[o] = closes.TryGetValue(o, out int m) ? m + 1 : 1;
+                    bool attempted = c.TryGetProperty("attempted", out JsonElement at) && at.ValueKind == JsonValueKind.True;
+                    if (o == "failed") closeFailsNotCounted++;
+                    // Outage window: the turn that ended in a provider failure and every turn after it until one ends cleanly.
+                    if (attempted && (turnFailed || outage))
+                    {
+                        closesInOutage++;
+                        if (o == "completed" || o == "completed_no_note") closesCompletedInOutage++;
+                    }
                 }
+                if (!turnFailed) outage = false;
             }
             Console.WriteLine("  turns " + turns + "  ended by: " + string.Join("; ", ends.Select(k => k.Key + " x" + k.Value)));
             if (closes.Count > 0)
+            {
                 Console.WriteLine("  closing outcomes: " + string.Join("; ", closes.Select(k => k.Key + " x" + k.Value)));
+                Console.WriteLine("  CLOSE failures (never counted toward the spectator failure pause): " + closeFailsNotCounted
+                    + "; turns ended by failure: " + failedTurns + "; closes attempted inside an outage window: " + closesInOutage
+                    + " (of which completed: " + closesCompletedInOutage + ")");
+            }
         }
 
         private static string NoteText(string raw)

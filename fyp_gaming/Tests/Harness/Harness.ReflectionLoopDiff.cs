@@ -114,6 +114,10 @@ internal static partial class Harness
               && !LoopMetrics.BuildsOnPreviousNote(prev, "")
               && LoopMetrics.BuildsOnPreviousNote(prev, prev),
             "a THINK note counts as building on the previous one when it repeats a 5-word run of it (heuristic, not proof of use)");
+        Check(LoopMetrics.LongestSharedRun(prev, "Update: still hold the river line then train; enemy unseen.") == "hold the river line then train"
+              && LoopMetrics.LongestSharedRun(prev, "A fresh plan: attack the eastern city immediately.") == null
+              && LoopMetrics.LongestSharedRun("", prev) == null,
+            "the overlap behind a note-reference result can be quoted (longest shared word run, or none)");
     }
 
     private static CityState CopyCity(CityState c) => new CityState

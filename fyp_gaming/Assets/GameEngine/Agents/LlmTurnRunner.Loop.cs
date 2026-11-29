@@ -376,6 +376,9 @@ namespace LuanShi.Engine
                 ?? (outcome == "skipped" ? "not offered: " + EndReason
                     : outcome == "failed" ? "abandoned: " + EndReason : null)));
             sb.Append(",\"note_chars\":").Append(_closeNoteChars.ToString(CultureInfo.InvariantCulture));
+            // Stated explicitly: the spectator's consecutive-failure pause is driven by the turn's own end
+            // reason, so a failed or skipped closing request never counts toward it.
+            sb.Append(",\"counts_toward_failure_pause\":false");
             sb.Append("}}");
             return sb.ToString();
         }
