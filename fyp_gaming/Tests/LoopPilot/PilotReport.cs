@@ -85,8 +85,13 @@ namespace LuanShi.LoopPilot
             }
             var orders = rows.Where(r => !string.IsNullOrEmpty(r.Command)).ToList();
             Console.WriteLine("  orders: accepted " + orders.Count(r => r.ResultOk == true) + "  rejected_by_engine " + orders.Count(r => r.ResultOk == false));
+            // A reply the engine refused is an invalid reply whatever its stage, and a rejected note is one of them:
+            // only a SAVED note is excluded here, so THINK/CLOSE rejections sit beside their ACT-stage siblings.
+            var invalid = rows.Where(IsInvalidReply).ToList();
             Console.WriteLine("  failures: provider " + rows.Count(r => r.ErrorKind != null && r.ErrorKind != "None")
-                + "  invalid_or_empty_replies " + rows.Count(r => !r.ParseOk && (r.ErrorKind == null || r.ErrorKind == "None") && string.IsNullOrEmpty(r.Inquiry) && r.NoteEvent == null)
+                + "  invalid_or_empty_replies " + invalid.Count
+                + " (by stage: " + string.Join(", ", rows.Select(r => r.Stage).Distinct().OrderBy(s => s, StringComparer.Ordinal)
+                    .Select(s => s + " " + invalid.Count(r => r.Stage == s))) + "; of which rejected notes " + invalid.Count(r => r.NoteEvent != null) + ")"
                 + "  empty_length_limited " + rows.Count(r => r.Finish == "length" && r.ContentChars == 0));
             Console.WriteLine("  notes saved " + rows.Count(r => r.NoteEvent == "saved") + " (chars: "
                 + string.Join(",", rows.Where(r => r.NoteEvent == "saved").Select(r => r.NoteText?.Length ?? 0)) + ")  rejected_notes "
@@ -101,6 +106,11 @@ namespace LuanShi.LoopPilot
             ReportActionMix(rows);
             ReportTurnEnds(Path.ChangeExtension(records, null) + "-exchanges.ndjson");
         }
+
+        // Unparsed reply with no transport error that was not an inquiry and did not save a note.
+        private static bool IsInvalidReply(Row r)
+            => !r.ParseOk && (r.ErrorKind == null || r.ErrorKind == "None") && string.IsNullOrEmpty(r.Inquiry)
+               && (r.NoteEvent == null || r.NoteEvent != "saved");
 
         private static void ReadCommand(Row row)
         {
