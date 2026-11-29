@@ -85,14 +85,19 @@ namespace LuanShi
             y += 18f;
 
             // Playback controls row 1
-            float btnW = (width - 16f) / 5f;
+            float btnW = (width - 20f) / 6f;
             GUIStyle playStyle = _replaySession.IsPlaying ? uiTabActive : uiButton;
             GUIStyle pauseStyle = (!_replaySession.IsPlaying && !_replaySession.IsCompleted && _replaySession.State == ReplayState.Paused) ? uiTabActive : uiButton;
             if (GUI.Button(new Rect(x, y, btnW, 22f), "Play", playStyle)) ReplayPlay();
-            if (GUI.Button(new Rect(x + btnW + 4f, y, btnW, 22f), "Pause", pauseStyle)) ReplayPause();
+            if (GUI.Button(new Rect(x + (btnW + 4f), y, btnW, 22f), "Pause", pauseStyle)) ReplayPause();
             if (GUI.Button(new Rect(x + (btnW + 4f) * 2f, y, btnW, 22f), "Season", uiButton)) ReplayStepSeason();
-            if (GUI.Button(new Rect(x + (btnW + 4f) * 3f, y, btnW, 22f), "Step req", uiButton)) ReplayStepRequest();
-            if (GUI.Button(new Rect(x + (btnW + 4f) * 4f, y, btnW, 22f), "Reset", uiButton)) ReplayReset();
+            bool canBack = _replaySession.CanStepBack;
+            var previousEnabled = GUI.enabled;
+            GUI.enabled = canBack;
+            if (GUI.Button(new Rect(x + (btnW + 4f) * 3f, y, btnW, 22f), "Back", canBack ? uiButton : uiButtonDisabled)) ReplayStepBack();
+            GUI.enabled = previousEnabled;
+            if (GUI.Button(new Rect(x + (btnW + 4f) * 4f, y, btnW, 22f), "Step", uiButton)) ReplayStepRequest();
+            if (GUI.Button(new Rect(x + (btnW + 4f) * 5f, y, btnW, 22f), "Reset", uiButton)) ReplayReset();
             y += 26f;
 
             // Playback speed row 2
@@ -302,25 +307,38 @@ namespace LuanShi
         void DrawReplayTurnControl()
         {
             var rect = new Rect(EndTurnX, EndTurnY, EndTurnWidth, EndTurnHeight);
-            uiRects.Add(rect);
 
             if (_replaySession == null)
             {
+                uiRects.Add(rect);
                 GUI.Button(rect, "Replay...", uiButtonDisabled);
                 return;
             }
 
+            const float gap = 6f;
+            float btnW = (rect.width - gap) / 2f;
+            var backRect = new Rect(rect.x, rect.y, btnW, rect.height);
+            var mainRect = new Rect(rect.x + btnW + gap, rect.y, btnW, rect.height);
+            uiRects.Add(backRect);
+            uiRects.Add(mainRect);
+
+            bool canBack = _replaySession.CanStepBack;
+            var previousEnabled = GUI.enabled;
+            GUI.enabled = canBack;
+            if (GUI.Button(backRect, "Back", canBack ? uiButton : uiButtonDisabled)) ReplayStepBack();
+            GUI.enabled = previousEnabled;
+
             if (_replaySession.IsCompleted)
             {
-                if (GUI.Button(rect, "Replay Reset", uiButton)) ReplayReset();
+                if (GUI.Button(mainRect, "Replay Reset", uiButton)) ReplayReset();
             }
             else if (_replaySession.IsPlaying)
             {
-                if (GUI.Button(rect, "Pause Replay", uiButton)) ReplayPause();
+                if (GUI.Button(mainRect, "Pause Replay", uiButton)) ReplayPause();
             }
             else
             {
-                if (GUI.Button(rect, "Step request", uiButton)) ReplayStepRequest();
+                if (GUI.Button(mainRect, "Step request", uiButton)) ReplayStepRequest();
             }
         }
 

@@ -158,14 +158,10 @@ namespace LuanShi.Engine
                         if (argsNode == null) return ParseResult.Failure("invalid field type");
                         break;
                     case "reason":
-                        if (!(allowGarrisonConversion
-                            ? TryExplanation(field.Value, out reason, out error)
-                            : TryString(field.Value, out reason, out error))) return ParseResult.Failure(error);
+                        if (!TryExplanation(field.Value, out reason, out error)) return ParseResult.Failure(error);
                         break;
                     case "summary":
-                        if (!(allowGarrisonConversion
-                            ? TryExplanation(field.Value, out summary, out error)
-                            : TryString(field.Value, out summary, out error))) return ParseResult.Failure(error);
+                        if (!TryExplanation(field.Value, out summary, out error)) return ParseResult.Failure(error);
                         break;
                     case "text":
                         // While the diplomacy orders are disabled this field is unknown, exactly as it

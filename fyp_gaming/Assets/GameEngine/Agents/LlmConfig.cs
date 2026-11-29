@@ -60,6 +60,27 @@ namespace LuanShi.Engine
         public bool EnableActionReference;
 
         /// <summary>
+        /// When true and <see cref="EnableManualLookup"/> is also on, the bulky action-reference and
+        /// unit-type tables are replaced by a short pointer to the equivalent <c>manual_lookup</c>
+        /// topics. The same facts remain queryable; the always-on system prompt shrinks. Default OFF
+        /// keeps every existing prompt byte-identical.
+        /// </summary>
+        public bool ReferenceViaLookup;
+
+        /// <summary>
+        /// Prompt-only event window. Zero keeps the historical <see cref="PromptBuilder.MaxPromptObservationEvents"/>.
+        /// Older events stay available through the search_history inquiry tool.
+        /// </summary>
+        public int PromptObservationEvents;
+
+        /// <summary>
+        /// Prompt-only long-term-memory character budget. Zero keeps
+        /// <see cref="LlmMemoryRetriever.DefaultMaxChars"/>. Additional memories stay available
+        /// through the recall_memory inquiry tool.
+        /// </summary>
+        public int PromptMemoryChars;
+
+        /// <summary>
         /// Opt-in unit-type recruitment, default OFF. When true the planning prompt states the four
         /// recruitable types with this match's costs and gates, the candidate list offers one recruit
         /// entry per type, and the parser accepts <c>args.unit_type</c> of any of the four — the same
@@ -134,6 +155,15 @@ namespace LuanShi.Engine
         /// or refuses a response because of it, and settlement records the provider's reported usage.
         /// </summary>
         public int DeliberationInputTokenBound;
+
+        /// <summary>
+        /// Optional host-supplied output-token bound for one request, used only to reserve ledger
+        /// budget. Zero means "fall back to <see cref="MaxOutputTokens"/>". This is a reservation hint,
+        /// NOT an enforced token cap: the provider's reported usage is settled afterwards, and output
+        /// tokens include reasoning tokens when reasoning is enabled. Set it above the visible reply
+        /// allowance so a reasoning model does not trip a false overrun.
+        /// </summary>
+        public int DeliberationOutputTokenBound;
 
         /// <summary>
         /// Optional per-turn wall-time cap in milliseconds for the deliberation ledger. Zero or
@@ -213,6 +243,8 @@ namespace LuanShi.Engine
         /// enable_deliberation, max_inquiries_per_turn, max_inquiries_per_session,
         /// max_accepted_actions_per_session, max_note_chars, max_retained_inquiry_results,
         /// inquiry_max_response_chars, deliberation_input_token_bound,
+        /// deliberation_output_token_bound, reference_via_lookup, max_prompt_observation_events,
+        /// max_prompt_memory_chars,
         /// max_deliberation_turn_millis, and the opt-in experiment keys experiment_profile,
         /// max_session_seconds, max_session_input_tokens, max_session_output_tokens,
         /// max_prompt_chars, context_history_items, context_memory_chars, context_event_items,
@@ -271,6 +303,13 @@ namespace LuanShi.Engine
             if (EnableResearch) sb.Append("; research=true");
             if (EnableGarrisonConversion) sb.Append("; garrison_conversion=true");
             if (EnableActionReference) sb.Append("; action_reference=true");
+            if (ReferenceViaLookup) sb.Append("; reference_via_lookup=true");
+            if (PromptObservationEvents > 0)
+                sb.Append("; prompt_observation_events=")
+                  .Append(PromptObservationEvents.ToString(CultureInfo.InvariantCulture));
+            if (PromptMemoryChars > 0)
+                sb.Append("; prompt_memory_chars=")
+                  .Append(PromptMemoryChars.ToString(CultureInfo.InvariantCulture));
             if (EnableUnitTypes) sb.Append("; unit_types=true");
             if (EnableDiplomacy) sb.Append("; diplomacy=true");
             if (RequireVisibleMarchRoutes) sb.Append("; visible_march_routes=true");
@@ -335,6 +374,12 @@ namespace LuanShi.Engine
                         EnableGarrisonConversion = Bool(field.Value, EnableGarrisonConversion); break;
                     case "enable_action_reference":
                         EnableActionReference = Bool(field.Value, EnableActionReference); break;
+                    case "reference_via_lookup":
+                        ReferenceViaLookup = Bool(field.Value, ReferenceViaLookup); break;
+                    case "max_prompt_observation_events":
+                        PromptObservationEvents = Int(field.Value, PromptObservationEvents); break;
+                    case "max_prompt_memory_chars":
+                        PromptMemoryChars = Int(field.Value, PromptMemoryChars); break;
                     case "enable_unit_types":
                         EnableUnitTypes = Bool(field.Value, EnableUnitTypes); break;
                     case "enable_diplomacy":
@@ -383,6 +428,8 @@ namespace LuanShi.Engine
                         InquiryMaxResponseChars = Int(field.Value, InquiryMaxResponseChars); break;
                     case "deliberation_input_token_bound":
                         DeliberationInputTokenBound = Int(field.Value, DeliberationInputTokenBound); break;
+                    case "deliberation_output_token_bound":
+                        DeliberationOutputTokenBound = Int(field.Value, DeliberationOutputTokenBound); break;
                     case "max_deliberation_turn_millis":
                         MaxDeliberationTurnMillis = Int(field.Value, MaxDeliberationTurnMillis); break;
                     case "personas":

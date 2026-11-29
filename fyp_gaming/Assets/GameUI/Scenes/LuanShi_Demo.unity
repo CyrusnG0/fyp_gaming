@@ -224,7 +224,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LuanShi.KingdomDemo
   useFakeLlm: 0
+  fakeGarrisonRehearsal: 0
   showAgentDetails: 1
+  musicSource: {fileID: 0}
   weiCityObj: City_Wei
   shuCityObj: City_Shu
   southCityObj: City_South
@@ -242,13 +244,17 @@ MonoBehaviour:
   - Shu_Army4
   convertedArmySortingOrder: 0
   randomSeed: 12345
+  balanceProfile: easy-research
+  scenario: unit-types-all-v1
   fogPhotoHeight: 0.08
   humanSeats:
   - seat-0
   llmSeats:
   - seat-1
-  spectatorMode: 0
+  spectatorMode: 1
   spectatorSeasons: 3
+  replayMode: 0
+  replayRunId: run-20261123090426264-1890d898
 --- !u!4 &4228577
 Transform:
   m_ObjectHideFlags: 0

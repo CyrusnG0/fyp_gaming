@@ -11,6 +11,13 @@ namespace LuanShi.Engine
         public string SeatId;
         public string Name;
         public string DefaultController = ControllerType.Llm;
+
+        /// <summary>
+        /// Optional starting research points for this seat. Zero leaves the normal opening stock
+        /// (the first season's research income is still added at rollover). This is scenario content
+        /// for demonstrations, not a balance rule.
+        /// </summary>
+        public int StartingResearchPoints;
     }
 
     /// <summary>
@@ -80,6 +87,8 @@ namespace LuanShi.Engine
     {
         public const string CompactContactId = "compact-contact-v1";
         public const string CompactContactSwappedId = CompactContactId + "-swapped";
+        public const string UnitTypesId = "unit-types-v1";
+        public const string UnitTypesAllId = "unit-types-all-v1";
         public const int MaxFactions = 8;                // AGENTS.md #6: never hardcode more than the engine allows
 
         /// <summary>
@@ -167,6 +176,107 @@ namespace LuanShi.Engine
                 new ScenarioTower { Id = "tower-mid", Name = "Central Watchtower", X = 12, Z = 8, OwnerSeatId = null },
             });
 
+        /// <summary>
+        /// Two quiet capitals whose starting garrisons are archers. A non-empty garrison of a known
+        /// type blocks every other recruit type, so the candidate list offers archer as the only legal
+        /// recruit for the whole match. This is a demonstration scenario, not a balance rule.
+        /// </summary>
+        public static CompactScenario UnitTypesDemo { get; } = new CompactScenario(
+            UnitTypesId,
+            "Unit Types",
+            new List<ScenarioFaction>
+            {
+                new ScenarioFaction { SeatId = "seat-0", Name = "Wei" },
+                new ScenarioFaction { SeatId = "seat-1", Name = "Shu" },
+            },
+            new List<ScenarioCity>
+            {
+                new ScenarioCity
+                {
+                    Id = "city-wei", Name = "Luoyang", X = 6, Z = 8, OwnerSeatId = "seat-0",
+                    Garrison = 500, GarrisonType = UnitTypes.Archer,
+                    Morale = 70, Training = 0, Defense = 0,
+                    FoodOverride = 6000, GoldOverride = 2000,
+                },
+                new ScenarioCity
+                {
+                    Id = "city-shu", Name = "Chengdu", X = 20, Z = 8, OwnerSeatId = "seat-1",
+                    Garrison = 500, GarrisonType = UnitTypes.Archer,
+                    Morale = 70, Training = 0, Defense = 0,
+                    FoodOverride = 6000, GoldOverride = 2000,
+                },
+            },
+            new List<ScenarioArmy>(),
+            new List<ScenarioTower>());
+
+        /// <summary>
+        /// Three cities per faction, each locked to a different recruit type by its starting garrison:
+        /// archer, cavalry and siege. Both seats start with enough research points to buy Military 1-3
+        /// through normal research orders, so the match showcases the research route before cavalry and
+        /// siege become recruitable. No armies or neutral objectives; this is a demonstration setup.
+        /// </summary>
+        public static CompactScenario UnitTypesAllDemo { get; } = new CompactScenario(
+            UnitTypesAllId,
+            "Unit Types (all three)",
+            new List<ScenarioFaction>
+            {
+                new ScenarioFaction { SeatId = "seat-0", Name = "Wei", StartingResearchPoints = 300 },
+                new ScenarioFaction { SeatId = "seat-1", Name = "Shu", StartingResearchPoints = 300 },
+            },
+            new List<ScenarioCity>
+            {
+                new ScenarioCity
+                {
+                    Id = "city-wei-archer", Name = "Luoyang", X = 6, Z = 8, OwnerSeatId = "seat-0",
+                    Garrison = 500, GarrisonType = UnitTypes.Archer,
+                    Morale = BalanceConfig.MoraleMax, Training = BalanceConfig.TrainingMax,
+                    Defense = BalanceConfig.DefenseMax, ReclaimPct = BalanceConfig.ReclaimPctCap,
+                    FoodOverride = 8000, GoldOverride = 3000,
+                },
+                new ScenarioCity
+                {
+                    Id = "city-wei-cavalry", Name = "Xuchang", X = 5, Z = 10, OwnerSeatId = "seat-0",
+                    Garrison = 500, GarrisonType = UnitTypes.Cavalry,
+                    Morale = BalanceConfig.MoraleMax, Training = BalanceConfig.TrainingMax,
+                    Defense = BalanceConfig.DefenseMax, ReclaimPct = BalanceConfig.ReclaimPctCap,
+                    FoodOverride = 8000, GoldOverride = 3000,
+                },
+                new ScenarioCity
+                {
+                    Id = "city-wei-siege", Name = "Runan", X = 8, Z = 10, OwnerSeatId = "seat-0",
+                    Garrison = 500, GarrisonType = UnitTypes.Siege,
+                    Morale = BalanceConfig.MoraleMax, Training = BalanceConfig.TrainingMax,
+                    Defense = BalanceConfig.DefenseMax, ReclaimPct = BalanceConfig.ReclaimPctCap,
+                    FoodOverride = 8000, GoldOverride = 3000,
+                },
+                new ScenarioCity
+                {
+                    Id = "city-shu-archer", Name = "Chengdu", X = 20, Z = 8, OwnerSeatId = "seat-1",
+                    Garrison = 500, GarrisonType = UnitTypes.Archer,
+                    Morale = BalanceConfig.MoraleMax, Training = BalanceConfig.TrainingMax,
+                    Defense = BalanceConfig.DefenseMax, ReclaimPct = BalanceConfig.ReclaimPctCap,
+                    FoodOverride = 8000, GoldOverride = 3000,
+                },
+                new ScenarioCity
+                {
+                    Id = "city-shu-cavalry", Name = "Jiangzhou", X = 21, Z = 10, OwnerSeatId = "seat-1",
+                    Garrison = 500, GarrisonType = UnitTypes.Cavalry,
+                    Morale = BalanceConfig.MoraleMax, Training = BalanceConfig.TrainingMax,
+                    Defense = BalanceConfig.DefenseMax, ReclaimPct = BalanceConfig.ReclaimPctCap,
+                    FoodOverride = 8000, GoldOverride = 3000,
+                },
+                new ScenarioCity
+                {
+                    Id = "city-shu-siege", Name = "Hanzhong", X = 18, Z = 10, OwnerSeatId = "seat-1",
+                    Garrison = 500, GarrisonType = UnitTypes.Siege,
+                    Morale = BalanceConfig.MoraleMax, Training = BalanceConfig.TrainingMax,
+                    Defense = BalanceConfig.DefenseMax, ReclaimPct = BalanceConfig.ReclaimPctCap,
+                    FoodOverride = 8000, GoldOverride = 3000,
+                },
+            },
+            new List<ScenarioArmy>(),
+            new List<ScenarioTower>());
+
         public string ScenarioId { get; }
         public string DisplayName { get; }
         public IReadOnlyList<ScenarioFaction> Factions { get; }
@@ -192,13 +302,15 @@ namespace LuanShi.Engine
         {
             if (key == CompactContactId) { scenario = CompactContact; return true; }
             if (key == CompactContactSwappedId) { scenario = CompactContact.WithSeatsSwapped(); return true; }
+            if (key == UnitTypesId) { scenario = UnitTypesDemo; return true; }
+            if (key == UnitTypesAllId) { scenario = UnitTypesAllDemo; return true; }
             scenario = null;
             return false;
         }
 
         /// <summary>All selectable scenario keys, for a host's picker and for evidence.</summary>
         public static IReadOnlyList<string> Keys { get; } =
-            Array.AsReadOnly(new[] { CompactContactId, CompactContactSwappedId });
+            Array.AsReadOnly(new[] { CompactContactId, CompactContactSwappedId, UnitTypesId, UnitTypesAllId });
 
         /// <summary>
         /// The same geography with the two seats exchanged (seat-0 plays what seat-1 played and vice
@@ -225,6 +337,7 @@ namespace LuanShi.Engine
                 factions.Add(new ScenarioFaction
                 {
                     SeatId = Map(f.SeatId), Name = f.Name, DefaultController = f.DefaultController,
+                    StartingResearchPoints = f.StartingResearchPoints,
                 });
             }
 
@@ -287,6 +400,7 @@ namespace LuanShi.Engine
                     SeatId = fac.SeatId,
                     Name = fac.Name,
                     Controller = controllerOf != null ? controllerOf(fac) : fac.DefaultController,
+                    ResearchPoints = fac.StartingResearchPoints < 0 ? 0 : fac.StartingResearchPoints,
                 });
 
             var cities = new List<CityState>();
@@ -363,6 +477,8 @@ namespace LuanShi.Engine
                 if (!seatIds.Add(fac.SeatId)) problems.Add("duplicate seat " + fac.SeatId);
                 if (string.IsNullOrEmpty(fac.Name)) problems.Add("seat " + fac.SeatId + " has no name");
                 if (string.IsNullOrEmpty(fac.DefaultController)) problems.Add("seat " + fac.SeatId + " has no controller");
+                if (fac.StartingResearchPoints < 0)
+                    problems.Add("seat " + fac.SeatId + " has negative starting research points");
             }
 
             var cityIds = new HashSet<string>(StringComparer.Ordinal);

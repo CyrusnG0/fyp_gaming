@@ -95,5 +95,32 @@ namespace LuanShi.Engine
             sb.Append('}');
             return sb.ToString();
         }
+
+        /// <summary>
+        /// Prompt-only compact shape. The per-event <c>game_id</c> is omitted because it is identical
+        /// to the observation's top-level <c>game_id</c>, and null-valued optional fields are omitted
+        /// (a missing field means null). Every non-null field keeps its canonical name and value, so
+        /// the information is unchanged; only repeated/absent fields are removed.
+        /// </summary>
+        internal string ToPromptJson()
+        {
+            var sb = new StringBuilder(192);
+            sb.Append('{');
+            sb.Append("\"seq\":").Append(MiniJson.Num(Seq));
+            sb.Append(",\"season\":").Append(MiniJson.Num(Season));
+            if (Phase != null) sb.Append(",\"phase\":").Append(MiniJson.Str(Phase));
+            if (ActorSeatId != null) sb.Append(",\"actor_seat_id\":").Append(MiniJson.Str(ActorSeatId));
+            if (ControllerType != null)
+                sb.Append(",\"controller_type\":").Append(MiniJson.Str(ControllerType));
+            if (EventType != null) sb.Append(",\"event_type\":").Append(MiniJson.Str(EventType));
+            if (Visibility != null) sb.Append(",\"visibility\":").Append(MiniJson.Str(Visibility));
+            sb.Append(",\"payload\":").Append(MiniJson.Dict(Payload));
+            if (SourceActionId != null)
+                sb.Append(",\"source_action_id\":").Append(MiniJson.Str(SourceActionId));
+            if (Args != null) sb.Append(",\"args\":").Append(MiniJson.Dict(Args));
+            if (Text != null) sb.Append(",\"text\":").Append(MiniJson.Str(Text));
+            sb.Append('}');
+            return sb.ToString();
+        }
     }
 }

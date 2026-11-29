@@ -18,26 +18,28 @@ internal static partial class Harness
 
     // Captured from the current code BEFORE the level-4/reservation changes. Any request that
     // already fit at trim level <=3 must remain byte-identical: these are its prompt and report.
-    private const int PromptSizeProbePreFitChars = 39882;
-    private const int PromptSizeProbePreFitUserLen = 25914;
+    // Re-baselined for compact event records (no per-event game_id / null optionals); the
+    // observation JSON and every prompt that embeds it shrink together.
+    private const int PromptSizeProbePreFitChars = 39666;
+    private const int PromptSizeProbePreFitUserLen = 25698;
     private const string PromptSizeProbePreFitUserHash =
-        "1c96393374c80c9b9532e73e2bca514d617f42f92ec271645452bd1a3fff8713";
+        "2640292107fbb48a067a7a576fe89fd7d4981d25b4935e278dbfc516662ce977";
     private const string PromptSizeProbePreFitReportHash =
-        "8ae6e5ce97cb727a548c745ffdba8e250cf6c1c32530b23efc35a010b3c05d0d";
+        "72085d6d27977294148a183cbcd95eb804a6753a5dd89b372183c97bdecb2a3d";
     private const string PromptSizeProbePreFitObservationHash =
-        "c482117c3c1fa45cf2ba2b8724e1e5b56d4a905acfbe3917684db3a21939ef36";
+        "9fd138675a6a6995775a68b93e385aa24b8caa3ad61b4d1ef5092ea9d51edae4";
     private const string PromptSizeProbePreFitSpatialHash =
-        "acc0e62be3b26c94e142c161d4c946fe5e82fd978cbb2eb059d6c414e3d549a3";
-    private const int PromptSizeProbePreCompactChars = 36241;
-    private const int PromptSizeProbePreCompactUserLen = 22273;
+        "96891bef603cf3b278de860ff195dc74a5b53cbcce3052c895cfb5ddeb86055c";
+    private const int PromptSizeProbePreCompactChars = 36038;
+    private const int PromptSizeProbePreCompactUserLen = 22070;
     private const string PromptSizeProbePreCompactUserHash =
-        "b27d2a9ae0686863037b131fed73082275516f853f0e03441f3ea62c5850f41a";
+        "56d0157830caa6116d03610abb4bd5cf13de074c03728478a42bcd0b3d0a07c2";
     private const string PromptSizeProbePreCompactReportHash =
-        "b925b1e155dfc3c383f1b09ac50b5ebc300da3b98a350286cd82dddc22bec004";
+        "cf47d68bc0cc8336c367eaa83cfcb75467110011babdb99e89ff1983ee1d9c0d";
     private const string PromptSizeProbePreCompactObservationHash =
-        "70209247072e1dd9c585dbaf645bfe7687646e6f61dc49b2d046f34ab9958edd";
+        "d948ddb3df58258cfd9be8c78a0d6a6e186b39c03f4c580522c3875a427eb620";
     private const string PromptSizeProbePreCompactSpatialHash =
-        "06e6059ffb487a2ddf88e9725e3f9132d58d249b621a1c41421d956e42be3be4";
+        "68537230159cf3f80e174c8161b860f65c1be6e3a227460ee245020a026b0ea0";
 
     private static void RunPromptSizeBoundaryProbe()
     {

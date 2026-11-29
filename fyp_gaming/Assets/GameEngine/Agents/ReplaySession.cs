@@ -76,6 +76,7 @@ namespace LuanShi.Engine
         public int TotalSeasons => _totalSeasons;
         public int TotalRequests => _totalRequests;
         public int CurrentRequestIndex => _currentRequestIndex;
+        public bool CanStepBack => _currentRequestIndex > 0;
         public int CurrentSeason => _currentSeason;
         public int CurrentTurnToken => _currentTurnToken;
         public string CurrentSeatId => _currentSeatId;
@@ -301,7 +302,14 @@ namespace LuanShi.Engine
             else
             {
                 int eventCap = req.RecordedObservationEventsIncluded ?? PromptBuilder.MaxPromptObservationEvents;
-                string obsJson = PromptBuilder.BoundedObservationJson(obs, eventCap);
+                // New runs record compact event records and carry the event_format marker; older
+                // bundles predate it and are replayed with the canonical event shape so their
+                // recorded hashes still match.
+                bool compactEvents = req.ObservationJson != null
+                    && req.ObservationJson.IndexOf(
+                        "\"event_format\":\"" + Observation.CompactEventFormat + "\"",
+                        StringComparison.Ordinal) >= 0;
+                string obsJson = PromptBuilder.BoundedObservationJson(obs, eventCap, compactEvents);
                 string obsHash = Hash(obsJson);
                 if (string.Equals(obsHash, req.ObservationHash, StringComparison.Ordinal)) _observationHashesMatched++;
                 else
@@ -530,6 +538,34 @@ namespace LuanShi.Engine
             if (_isCompleted) return;
             int targetSeason = _currentSeason;
             while (!_isCompleted && _currentSeason == targetSeason && !(_hasDivergence && PauseOnDivergence)) StepRequest();
+        }
+
+        /// <summary>
+        /// Rewinds one recorded request by rebuilding the replay from the bootstrap and replaying
+        /// everything before the current request. The engine and counters are deterministic, so the
+        /// result is the exact state before the last step. Used by the replay "Back" control; the
+        /// session ends paused at the earlier request. Returns false at the start.
+        /// </summary>
+        public bool StepBackRequest()
+        {
+            if (_currentRequestIndex <= 0) return false;
+
+            int target = _currentRequestIndex - 1;
+            bool pauseOnDivergence = PauseOnDivergence;
+            PauseOnDivergence = false;   // rebuild must reach the target even if the prefix diverged
+            try
+            {
+                Reset();
+                for (int i = 0; i < target && !_isCompleted; i++) StepRequest();
+            }
+            finally
+            {
+                PauseOnDivergence = pauseOnDivergence;
+            }
+
+            _isCompleted = false;
+            _state = ReplayState.Paused;
+            return true;
         }
 
         public void RunToCompletion()

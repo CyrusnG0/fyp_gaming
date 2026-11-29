@@ -675,6 +675,15 @@ namespace LuanShi.Engine
         public string ScenarioId;
 
         /// <summary>
+        /// Prompt-only event window. Not serialised; a prompt view sets it so the prompt builder can
+        /// report the original event total while the JSON carries only the newest window.
+        /// </summary>
+        internal int PromptEventCap;
+
+        /// <summary>Original seat-permitted event count before the prompt window was applied.</summary>
+        internal int PromptEventTotal = -1;
+
+        /// <summary>
         /// The match's balance rules (null means <see cref="BalanceProfile.Standard"/>). Carried so
         /// seat-safe queries such as <see cref="ActionCatalogue"/> advertise the same domestic costs
         /// the engine will charge. It is match configuration, not a seat fact, so it is deliberately
@@ -705,7 +714,19 @@ namespace LuanShi.Engine
         public FactionView Faction(string seatId) => Factions.Find(f => f.SeatId == seatId);
         public RelationView Relation(string seatId) => Relations.Find(r => r.SeatId == seatId);
 
-        public string ToJson()
+        public string ToJson() => ToJson(false);
+
+        /// <summary>
+        /// Prompt projection: the same observation with compact event records (no repeated
+        /// <c>game_id</c>, no null-valued event fields) and an <c>event_format</c> marker so a replay
+        /// can tell which projection produced a recorded hash. The canonical <see cref="ToJson()"/>
+        /// shape is unchanged.
+        /// </summary>
+        internal string ToPromptJson() => ToJson(true);
+
+        internal const string CompactEventFormat = "compact-1";
+
+        internal string ToJson(bool compactEvents)
         {
             var cities = new List<string>(Cities.Count);
             foreach (var c in Cities) cities.Add(c.ToJson());
@@ -724,10 +745,12 @@ namespace LuanShi.Engine
             var proposals = new List<string>(Proposals.Count);
             foreach (var p in Proposals) proposals.Add(p.ToJson());
             var events = new List<string>(Events.Count);
-            foreach (var e in Events) events.Add(e.ToJson());
+            foreach (var e in Events) events.Add(compactEvents ? e.ToPromptJson() : e.ToJson());
 
             var sb = new StringBuilder(640);
             sb.Append("{\"game_id\":").Append(MiniJson.Str(GameId));
+            if (compactEvents)
+                sb.Append(",\"event_format\":").Append(MiniJson.Str(CompactEventFormat));
             sb.Append(",\"seat_id\":").Append(MiniJson.Str(SeatId));
             sb.Append(",\"season\":").Append(MiniJson.Num(Season));
             sb.Append(",\"season_name\":").Append(MiniJson.Str(SeasonName));

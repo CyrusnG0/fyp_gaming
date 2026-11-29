@@ -10,11 +10,11 @@ internal static partial class Harness
 {
     // Captured from the ORIGINAL commit 23669af (git archive + a temp build of its engine sources).
     // The system fixture was re-baselined when the march-budget rule was restored; the user prompt
-    // still matches the original commit exactly.
+    // was re-baselined again for compact event records.
     private const int PromptSizeOriginalNonRichSystemLen = 3989;
-    private const int PromptSizeOriginalNonRichUserLen = 2899;
+    private const int PromptSizeOriginalNonRichUserLen = 2840;
     private const string PromptSizeOriginalNonRichUserHash =
-        "93d556c5b0572c212a7468dacada0d67823d68a96891a03077f6f62a6981c24e";
+        "9d82eddc3c01152118370837c11bb0cda69261ff75a2cc87707bd895a287c22b";
     private const string PromptSizeOriginalNonRichSystemHash =
         "169e3183bc7bb96534c38696dfa75fcfbd8aa25115dfb09425f3d1aba4734d3d";
 

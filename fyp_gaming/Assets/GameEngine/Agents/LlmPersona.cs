@@ -22,6 +22,7 @@ namespace LuanShi.Engine
     {
         public const string ShuPersonaId = "shu-aggressive";
         public const string WeiPersonaId = "wei-mild";
+        public const string AnalystPersonaId = "analyst-deliberate";
         public const string DefaultPersonaId = "default-balanced";
 
         public const string ShuPromptText =
@@ -38,11 +39,20 @@ namespace LuanShi.Engine
             "You are a balanced, pragmatic ruler. Weigh food security, city defence, troop " +
             "readiness and legal expansion according to your current observation and command budget.";
 
+        public const string AnalystPromptText =
+            "You are a methodical staff officer. Before acting, look up any rule you are unsure " +
+            "about with manual_lookup, inspect visible entities before committing, search history " +
+            "for older events, and keep a short private note of your plan. Do not spend a request " +
+            "on a tool when the candidate list already gives the answer.";
+
         public static readonly LlmPersona ShuAggressive =
             new LlmPersona(ShuPersonaId, "shu", "aggressive", ShuPromptText, false);
 
         public static readonly LlmPersona WeiMild =
             new LlmPersona(WeiPersonaId, "wei", "mild", WeiPromptText, false);
+
+        public static readonly LlmPersona AnalystDeliberate =
+            new LlmPersona(AnalystPersonaId, "analyst", "deliberate", AnalystPromptText, false);
 
         public static readonly LlmPersona DefaultBalanced =
             new LlmPersona(DefaultPersonaId, "default", "balanced", DefaultPromptText, true);
@@ -90,6 +100,12 @@ namespace LuanShi.Engine
                 case "wei-mild":
                 case "mild":
                     return WeiMild;
+
+                case "analyst":
+                case "analyst-deliberate":
+                case "deliberate":
+                case "staff-officer":
+                    return AnalystDeliberate;
 
                 case "default":
                 case "default-balanced":

@@ -137,6 +137,8 @@ namespace LuanShi.Engine
             available = null;
             if (string.IsNullOrEmpty(userPrompt)) return;
             Match m = Regex.Match(userPrompt, @"-\s*observation events \(newest kept\):\s*(\d+)\s+of\s+(\d+)", RegexOptions.CultureInvariant);
+            if (!m.Success)
+                m = Regex.Match(userPrompt, @"Observation events truncated to newest\s+(\d+)\s+of\s+(\d+)", RegexOptions.CultureInvariant);
             if (!m.Success) return;
             if (int.TryParse(m.Groups[1].Value, out int inc) && inc >= 0) included = inc;
             if (int.TryParse(m.Groups[2].Value, out int avail) && avail >= 0) available = avail;
