@@ -135,13 +135,14 @@ namespace LuanShi.Engine
                 version += PromptBuilder.UnitTypesVersionSuffix;
             }
             if (conversion) { version += PromptBuilder.GarrisonConversionVersionSuffix; system += PromptBuilder.GarrisonConversionAddendum; }
+            PromptBuilder.ApplyFourFrontiersRules(session.ScenarioId, ref system, ref version);
             Field(sb, "prompt_version",
                 version,
                 config, true);
             // Persona text changes by faction, so a single hash would misrepresent the run.
             Field(sb, "schema_hash",
                 personas ? "per-request"
-                    : conversion || reference || unitTypes || historicalRule ? PromptBuilder.GarrisonConversionHash(system)
+                    : conversion || reference || unitTypes || historicalRule || session.ScenarioId == CompactScenario.FourFrontiersId ? PromptBuilder.GarrisonConversionHash(system)
                     : PromptBuilder.CombinedSchemaHashFor(true, inquiry, null, attack, deliberation, rich, research, spatial, diplomacy),
                 config, true);
             Field(sb, "config_redacted", redacted, config, true);

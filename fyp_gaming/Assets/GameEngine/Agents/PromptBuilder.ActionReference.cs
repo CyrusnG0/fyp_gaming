@@ -43,6 +43,7 @@ namespace LuanShi.Engine
         /// <summary>Removes the garrison-conversion suffix, then the assault-text suffix beneath it.</summary>
         private static string StripGarrisonSuffix(string version)
         {
+            version = StripFourFrontiersSuffix(version);
             if (IsGarrisonConversionPromptVersion(version))
                 version = version.Substring(0, version.Length - (version.EndsWith(GarrisonConversionVersionSuffix, StringComparison.Ordinal)
                     ? GarrisonConversionVersionSuffix.Length : LegacyGarrisonConversionVersionSuffix.Length));

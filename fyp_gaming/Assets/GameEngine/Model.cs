@@ -580,6 +580,7 @@ namespace LuanShi.Engine
         public int Season;                       // 1-based once the first season begins
         public string Phase = "setup";           // setup | player_orders | resolution
         public string WinnerSeatId;              // 一統天下: set when one seat owns every city (design §13)
+        public bool IsDraw;                       // true only when an implemented rule ends the game tied
         public readonly List<FactionState> Factions = new List<FactionState>();
         public readonly DiplomacyState Diplomacy = new DiplomacyState();
         public readonly List<CityState> Cities = new List<CityState>();

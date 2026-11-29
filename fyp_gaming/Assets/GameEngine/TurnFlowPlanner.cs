@@ -46,7 +46,7 @@ namespace LuanShi.Engine
         public static TurnFlowStep First(GameState state)
         {
             if (state == null) throw new ArgumentNullException(nameof(state));
-            if (state.WinnerSeatId != null) return new TurnFlowStep(TurnFlowAction.GameOver);
+            if (state.WinnerSeatId != null || state.IsDraw) return new TurnFlowStep(TurnFlowAction.GameOver);
 
             var order = SeatRotation.PlayOrder(state);
             return order.Count == 0
@@ -63,7 +63,7 @@ namespace LuanShi.Engine
         public static bool HasHumanOrRunnableLlm(GameState state, Func<string, bool> isRunnableLlm = null)
         {
             if (state == null) throw new ArgumentNullException(nameof(state));
-            if (state.WinnerSeatId != null) return false;
+            if (state.WinnerSeatId != null || state.IsDraw) return false;
 
             foreach (var faction in state.Factions)
             {
@@ -82,7 +82,7 @@ namespace LuanShi.Engine
         public static TurnFlowStep NextAfter(GameState state, string endedSeat)
         {
             if (state == null) throw new ArgumentNullException(nameof(state));
-            if (state.WinnerSeatId != null) return new TurnFlowStep(TurnFlowAction.GameOver);
+            if (state.WinnerSeatId != null || state.IsDraw) return new TurnFlowStep(TurnFlowAction.GameOver);
 
             string next = SeatRotation.NextAfter(state, endedSeat);
             return next == null

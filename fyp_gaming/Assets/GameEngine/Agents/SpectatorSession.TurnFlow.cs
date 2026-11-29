@@ -219,6 +219,7 @@ namespace LuanShi.Engine
                 });
 
                 if (_engine.State.WinnerSeatId != null) { Complete("game_over"); return; }
+                if (_engine.HasEndedInDraw) { Complete("game_draw"); return; }
                 if (_seasonsPlayed >= _seasonsPlanned) { Complete("completed"); return; }
 
                 try { _engine.BeginSeason(); }

@@ -80,6 +80,8 @@ namespace LuanShi
             bool warnStatus = _replaySession.HasMismatch || _replaySession.StoppedEarlyInRecording;
             string progressLine =
                 $"S{curSeason}/{sSeasons} ({sName}) | {viewed} (persona: {persona}) | {_replaySession.HonestStatusLabel}";
+            if (!string.IsNullOrEmpty(FinalOutcomeLabel()))
+                progressLine = FinalOutcomeLabel() + " | " + _replaySession.HonestStatusLabel;
             GUIStyle progStyle = warnStatus ? uiReasonWrap : uiSmallWrap;
             float hProg = Mathf.Clamp(progStyle.CalcHeight(new GUIContent(progressLine), width), 16f, 28f);
             GUI.Label(new Rect(x, y, width, hProg), progressLine, progStyle);

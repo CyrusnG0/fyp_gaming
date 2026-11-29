@@ -606,8 +606,13 @@ namespace LuanShi.Engine
             }
             else
             {
-                _isIncompleteRun = true;
-                _stopReason = _bundle.Summary?.StopReason;
+                // A decisive capture can end the game before the season is resolved. That is a
+                // complete game, not an interrupted season; do not invent an EndSeason rollover.
+                bool wonMidSeason = _engine.State.WinnerSeatId != null
+                    && string.Equals(_bundle.Summary?.State, "Completed", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(_bundle.Summary?.StopReason, "game_over", StringComparison.OrdinalIgnoreCase);
+                _isIncompleteRun = !wonMidSeason;
+                if (!wonMidSeason) _stopReason = _bundle.Summary?.StopReason;
             }
             _isCompleted = true;
             _state = ReplayState.Completed;

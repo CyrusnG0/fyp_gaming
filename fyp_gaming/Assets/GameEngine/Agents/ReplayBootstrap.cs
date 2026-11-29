@@ -96,6 +96,7 @@ namespace LuanShi.Engine
                 + ",\"season\":" + MiniJson.Num(s.Season)
                 + ",\"phase\":" + MiniJson.Str(s.Phase)
                 + ",\"winner_seat_id\":" + MiniJson.Str(s.WinnerSeatId)
+                + (s.ScenarioId == CompactScenario.FourFrontiersId ? ",\"is_draw\":" + B(s.IsDraw) : "")
                 + ",\"factions\":" + MiniJson.Array(factions)
                 + ",\"cities\":" + MiniJson.Array(cities)
                 + ",\"armies\":" + MiniJson.Array(armies)

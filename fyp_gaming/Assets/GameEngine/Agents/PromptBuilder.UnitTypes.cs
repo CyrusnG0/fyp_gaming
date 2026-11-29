@@ -31,6 +31,7 @@ namespace LuanShi.Engine
 
         public static bool IsUnitTypesPromptVersion(string version)
         {
+            version = StripFourFrontiersSuffix(version);
             if (string.IsNullOrEmpty(version)) return false;
             if (IsGarrisonConversionPromptVersion(version))
                 version = version.Substring(0, version.Length - (version.EndsWith(GarrisonConversionVersionSuffix, StringComparison.Ordinal)

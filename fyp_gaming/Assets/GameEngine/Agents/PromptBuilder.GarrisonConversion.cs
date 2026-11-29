@@ -9,8 +9,11 @@ namespace LuanShi.Engine
         public const string GarrisonConversionVersionSuffix = "+garrison-conversion-2";
         public const string LegacyGarrisonConversionVersionSuffix = "+garrison-conversion-1";
         public static bool IsGarrisonConversionPromptVersion(string version)
-            => version != null && (version.EndsWith(GarrisonConversionVersionSuffix, global::System.StringComparison.Ordinal)
+        {
+            version = StripFourFrontiersSuffix(version);
+            return version != null && (version.EndsWith(GarrisonConversionVersionSuffix, global::System.StringComparison.Ordinal)
                 || version.EndsWith(LegacyGarrisonConversionVersionSuffix, global::System.StringComparison.Ordinal));
+        }
         public const string GarrisonConversionAddendum = "\nGARRISON CONVERSION:\n"
             + "- convert_garrison transfers troops from an owned city's garrison into a field army on that city. "
             + "It creates an army if none is there, or reinforces a compatible own army already there.\n"

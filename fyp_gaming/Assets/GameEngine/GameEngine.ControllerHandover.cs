@@ -119,7 +119,7 @@ namespace LuanShi.Engine
                 return HandoverReject(fac, seatId, toController, "invalid target controller");
             if (fac.Controller != ControllerType.Human && fac.Controller != ControllerType.Llm)
                 return HandoverReject(fac, seatId, toController, "seat is not human or llm controlled");
-            if (State.WinnerSeatId != null) return HandoverReject(fac, seatId, toController, "game over");
+            if (State.WinnerSeatId != null || HasEndedInDraw) return HandoverReject(fac, seatId, toController, "game over");
             if (pendingHandovers.ContainsKey(seatId))
                 return HandoverReject(fac, seatId, toController, "handover already pending");
             if (fac.Controller == toController)
@@ -161,7 +161,7 @@ namespace LuanShi.Engine
         /// <summary>Applies the seat's pending request, if any. The caller guarantees the seat is between turns.</summary>
         private bool ApplyPendingHandover(string seatId, string via)
         {
-            if (State.WinnerSeatId != null) return false;
+            if (State.WinnerSeatId != null || HasEndedInDraw) return false;
             if (!pendingHandovers.TryGetValue(seatId, out var p)) return false;
             var fac = State.FindFaction(seatId);
             if (fac == null) return false;

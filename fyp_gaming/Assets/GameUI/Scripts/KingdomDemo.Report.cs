@@ -181,6 +181,20 @@ namespace LuanShi
         /// 一統天下 (design §13): the whole screen becomes the result. Order buttons, panels and map clicks
         /// are unreachable — the engine refuses further commands anyway (Submit → "game over").
         /// </summary>
+        string FinalOutcomeLabel()
+        {
+            if (engine == null) return null;
+            if (engine.HasEndedInDraw) return "Season 30: draw";
+            if (string.IsNullOrEmpty(engine.State.WinnerSeatId)) return null;
+            var faction = engine.State.FindFaction(engine.State.WinnerSeatId);
+            bool score = false;
+            foreach (var ev in engine.Log.Records)
+                if (ev.EventType == "game_over" && ev.Payload != null
+                    && ev.Payload.TryGetValue("reason", out string why) && why == "season_30_score") score = true;
+            return score ? $"{faction?.Name ?? engine.State.WinnerSeatId} wins on season-30 score"
+                         : $"{faction?.Name ?? engine.State.WinnerSeatId} wins by unification";
+        }
+
         void DrawVictoryBanner(GUIStyle title, GUIStyle body)
         {
             var centered = new GUIStyle(title) { fontSize = 34, alignment = TextAnchor.MiddleCenter };
@@ -191,8 +205,23 @@ namespace LuanShi
             FillScreen(InkScreen);
 
             var winner = engine.State.FindFaction(engine.State.WinnerSeatId);
-            GUI.Label(new Rect(0, 380, 1600, 60), $"{winner?.Name} unifies the land — game over", centered);
-            GUI.Label(new Rect(0, 450, 1600, 40), "Unification · all cities under one banner", centeredBody);
+            if (engine.HasEndedInDraw)
+            {
+                GUI.Label(new Rect(0, 380, 1600, 60), "Season 30: draw — game over", centered);
+                GUI.Label(new Rect(0, 450, 1600, 40), "All scoring criteria are tied", centeredBody);
+                return;
+            }
+            bool scoreWin = false;
+            foreach (var ev in engine.Log.Records)
+                if (ev.EventType == "game_over" && ev.Payload != null
+                    && ev.Payload.TryGetValue("reason", out string reason) && reason == "season_30_score")
+                    scoreWin = true;
+            GUI.Label(new Rect(0, 380, 1600, 60), scoreWin
+                ? $"{winner?.Name} wins on season-30 score — game over"
+                : $"{winner?.Name} unifies the land — game over", centered);
+            GUI.Label(new Rect(0, 450, 1600, 40), scoreWin
+                ? "Cities, then population, food, gold and prestige"
+                : "Unification · all cities under one banner", centeredBody);
         }
 
         void DrawReport(GUIStyle body, GUIStyle btn, GUIStyle title)

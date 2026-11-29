@@ -95,7 +95,7 @@ namespace LuanShi.Engine
             public AttackView PlanAttacks() => AttackPlanner.Build(_engine, _seatId);
 
             /// <summary>Authoritative terminal signal, never a cached observation or display value.</summary>
-            public bool IsGameOver => _engine.State.WinnerSeatId != null;
+            public bool IsGameOver => _engine.State.WinnerSeatId != null || _engine.HasEndedInDraw;
         }
 
         private readonly GameEngine _engine;

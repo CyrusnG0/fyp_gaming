@@ -33,6 +33,7 @@ namespace LuanShi.Engine
         /// </summary>
         public int BeginSeatTurn(string seatId)
         {
+            if (HasEndedInDraw) throw new InvalidOperationException("game ended in a draw");
             if (State.FindFaction(seatId) == null)
                 throw new ArgumentException($"unknown seat '{seatId}'", nameof(seatId));
 

@@ -64,7 +64,9 @@ namespace LuanShi
             }
 
             // 一統天下 (design §13): the game is decided — the land is one, there is nothing left to order.
-            if (engine.State.WinnerSeatId != null)
+            bool scoredReplayOrSpectator = (spectatorMode || replayMode)
+                && engine.State.ScenarioId == CompactScenario.FourFrontiersId;
+            if (!scoredReplayOrSpectator && (engine.State.WinnerSeatId != null || engine.HasEndedInDraw))
             {
                 DrawVictoryBanner(uiTitle, uiBody);
                 return;

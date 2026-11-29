@@ -59,6 +59,7 @@ namespace LuanShi
             string personaSeat = !string.IsNullOrEmpty(session.ActiveSeatId) ? session.ActiveSeatId : currentSeat;
             string persona = session.PersonaFor(personaSeat, agentConfig);
             string statusLine = $"S{Mathf.Max(1, session.CurrentSeason)}/{session.SeasonsPlanned} ({BalanceConfig.SeasonName(Mathf.Max(1, session.CurrentSeason))}) | {activeName} (persona: {persona}) | {session.HonestStatusLabel}";
+            if (!string.IsNullOrEmpty(FinalOutcomeLabel())) statusLine = FinalOutcomeLabel();
             bool warnStatus = session.State == SpectatorState.Failed
                 || (session.State == SpectatorState.Paused && !string.Equals(session.PauseReason, "stopped by host", StringComparison.Ordinal));
             GUI.Label(new Rect(x, y, width, 16f),

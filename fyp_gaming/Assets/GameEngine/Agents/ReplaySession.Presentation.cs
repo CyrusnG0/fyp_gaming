@@ -37,6 +37,10 @@ namespace LuanShi.Engine
                 ReplaySummaryData sum = _bundle != null ? _bundle.Summary : null;
                 if (sum == null) return false;
                 string st = sum.State ?? "";
+                if (string.Equals(st, "Completed", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(sum.StopReason, "game_over", StringComparison.OrdinalIgnoreCase)
+                    && _engine != null && _engine.State.WinnerSeatId != null)
+                    return false;
                 if (string.Equals(st, "Paused", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(st, "Stopped", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(st, "Failed", StringComparison.OrdinalIgnoreCase))

@@ -44,6 +44,7 @@ namespace LuanShi.Engine
 
         public void BeginSeason()
         {
+            if (HasEndedInDraw) throw new InvalidOperationException("game ended in a draw");
             State.Season++;
             State.Phase = "player_orders";
             foreach (var f in State.Factions)
@@ -80,6 +81,7 @@ namespace LuanShi.Engine
         /// <summary>Resolution: revolts, taxes, harvests, consumption, growth, army supply, starvation.</summary>
         public SeasonReport EndSeason()
         {
+            if (HasEndedInDraw) throw new InvalidOperationException("game ended in a draw");
             State.Phase = "resolution";
             var report = new SeasonReport
             {
@@ -182,6 +184,7 @@ namespace LuanShi.Engine
             foreach (var army in State.Armies) ResolveArmySupply(army);
 
             Emit(null, null, "season_end", "public", P("season", State.Season.ToString()), null);
+            ResolveFourFrontiersScore();
             return report;
         }
 
@@ -308,7 +311,7 @@ namespace LuanShi.Engine
             if (cmd == null) return Reject(cmd, "null command");
             cmd.ActionId = "a-" + nextActionId++;
             if (!TurnGateAccepts(cmd)) return Reject(cmd, "not this seat's turn");
-            if (State.WinnerSeatId != null) return Reject(cmd, "game over");
+            if (State.WinnerSeatId != null || HasEndedInDraw) return Reject(cmd, "game over");
 
             var fac = State.FindFaction(cmd.ActorSeatId);
             if (fac == null) return Reject(cmd, $"unknown seat '{cmd.ActorSeatId}'");

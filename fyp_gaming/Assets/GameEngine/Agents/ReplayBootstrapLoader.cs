@@ -153,6 +153,7 @@ namespace LuanShi.Engine
             engine.State.Phase = Str(w, "phase", "player_orders");
             string winner = Str(w, "winner_seat_id", null);
             engine.State.WinnerSeatId = string.IsNullOrEmpty(winner) ? null : winner;
+            engine.State.IsDraw = Bool(w, "is_draw");
 
             ParseFactions(w, engine.State);
             ParseCities(w, engine.State);

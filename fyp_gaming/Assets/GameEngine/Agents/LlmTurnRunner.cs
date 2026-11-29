@@ -436,6 +436,11 @@ namespace LuanShi.Engine
                 schemaHash = PromptBuilder.GarrisonConversionHash(system);
                 ActionCatalogue.AppendGarrisonConversions(options, observation);
             }
+            if (observation != null && observation.ScenarioId == CompactScenario.FourFrontiersId)
+            {
+                PromptBuilder.ApplyFourFrontiersRules(observation.ScenarioId, ref system, ref promptVersion);
+                schemaHash = PromptBuilder.GarrisonConversionHash(system);
+            }
             IReadOnlyList<LlmMemory> relevantMemories = LlmMemoryRetriever.Select(
                 _memories, observation, options);
             int requestsLeft = RemainingRequests();
