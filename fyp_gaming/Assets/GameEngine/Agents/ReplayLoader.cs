@@ -447,6 +447,8 @@ namespace LuanShi.Engine
                         RawModelText = raw, ParseOk = parseOk,
                         CommandJson = commandJson, ResultOk = resultOk,
                         ResultRecorded = roNode is JsonBool, InquiryTool = inquiryTool,
+                        LoopStage = obj.TryGet("loop", out JsonNode loopNode) && loopNode is JsonObject loopObj
+                            ? GetString(loopObj, "stage", null) : null,
                         InquiryResultChars = GetNullableInt(obj, "inquiry_result_chars"),
                         ResultError = GetString(obj, "result_error"), StateAfter = GetString(obj, "state_after"),
                         ErrorKind = GetString(obj, "error_kind"), ErrorDetail = GetString(obj, "error_detail"),

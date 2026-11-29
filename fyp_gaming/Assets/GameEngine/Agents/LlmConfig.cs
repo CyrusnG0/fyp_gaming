@@ -296,6 +296,7 @@ namespace LuanShi.Engine
                 sb.Append("; reasoning_effort=")
                   .Append(ReasoningEffortError == null ? ReasoningEffort : "invalid");
             if (RetryEmptyLengthOncePerTurn) sb.Append("; retry_empty_length_once_per_turn=true");
+            if (EnableReflectionLoop) sb.Append("; reflection_loop=true");
             sb.Append("; max_total_requests=").Append(MaxTotalRequests.ToString(CultureInfo.InvariantCulture));
             sb.Append("; usd_per_mtok_in=").Append(Number(UsdPerMTokIn));
             sb.Append("; usd_per_mtok_out=").Append(Number(UsdPerMTokOut));
@@ -415,6 +416,8 @@ namespace LuanShi.Engine
                         EnableAttack = Bool(field.Value, EnableAttack); break;
                     case "enable_deliberation":
                         EnableDeliberation = Bool(field.Value, EnableDeliberation); break;
+                    case "enable_reflection_loop":
+                        EnableReflectionLoop = Bool(field.Value, EnableReflectionLoop); break;
                     case "max_inquiries_per_turn":
                         MaxInquiriesPerTurn = Int(field.Value, MaxInquiriesPerTurn); break;
                     case "max_inquiries_per_session":

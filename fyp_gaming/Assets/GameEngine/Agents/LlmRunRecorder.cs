@@ -184,6 +184,7 @@ namespace LuanShi.Engine
         private void TrackUsage(LlmResponse response)
         {
             if (response == null) return;
+            LoopTally(response);
             if (!response.InputTokens.HasValue || !response.OutputTokens.HasValue)
             {
                 _inputUnknown = true;
@@ -440,6 +441,8 @@ namespace LuanShi.Engine
                 }
                 if (flight.SpatialTruncation != null)
                     parts.Add("\"spatial_truncation\":" + flight.SpatialTruncation.ToJson());
+                // Only a reflection-loop run carries this field, so other records stay byte-identical.
+                if (flight.LoopJson != null) parts.Add("\"loop\":" + flight.LoopJson);
                 _recorder.Record(_runId, "{" + string.Join(",", parts) + "}");
             }
             catch (Exception)

@@ -139,13 +139,16 @@ namespace LuanShi.Engine
             }
             if (conversion) { version += PromptBuilder.GarrisonConversionVersionSuffix; system += PromptBuilder.GarrisonConversionAddendum; }
             PromptBuilder.ApplyFourFrontiersRules(session.ScenarioId, ref system, ref version, session.FourFrontiersScoreRule);
+            // Same order as the runner: the reflection loop identity is applied last.
+            bool reflectionLoop = config != null && config.ReflectionLoopActive;
+            if (reflectionLoop) PromptBuilder.ApplyReflectionLoop(ref system, ref version);
             Field(sb, "prompt_version",
                 version,
                 config, true);
             // Persona text changes by faction, so a single hash would misrepresent the run.
             Field(sb, "schema_hash",
                 personas ? "per-request"
-                    : conversion || reference || unitTypes || historicalRule || CompactScenario.UsesFrontierScore(session.ScenarioId) ? PromptBuilder.GarrisonConversionHash(system)
+                    : conversion || reference || unitTypes || historicalRule || reflectionLoop || CompactScenario.UsesFrontierScore(session.ScenarioId) ? PromptBuilder.GarrisonConversionHash(system)
                     : PromptBuilder.CombinedSchemaHashFor(true, inquiry, null, attack, deliberation, rich, research, spatial, diplomacy),
                 config, true);
             Field(sb, "config_redacted", redacted, config, true);

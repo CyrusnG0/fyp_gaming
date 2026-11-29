@@ -290,6 +290,7 @@ namespace LuanShi.Engine
             AppendInt(sb, "request_timeout_ms", RequestTimeoutMs);
             AppendInt(sb, "max_output_tokens", MaxOutputTokens);
             if (RetryEmptyLengthOncePerTurn) sb.Append(",\"retry_empty_length_once_per_turn\":true");
+            if (EnableReflectionLoop) sb.Append(",\"enable_reflection_loop\":true");
             AppendInt(sb, "max_session_input_tokens", MaxSessionInputTokens);
             AppendInt(sb, "max_session_output_tokens", MaxSessionOutputTokens);
             AppendInt(sb, "max_prompt_chars", EffectiveMaxPromptChars);

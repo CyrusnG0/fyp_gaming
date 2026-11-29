@@ -156,6 +156,11 @@ namespace LuanShi.Engine
             {
                 if (IsInquiryCandidate(response.Text))
                 {
+                    if (LoopActive && _loopStage == LoopStage.Close)
+                    {
+                        LoopCloseNotCompleted(flight, response, "inquiry_not_allowed_in_close");
+                        return;
+                    }
                     HandleDeliberationInquiry(flight, response);
                     return;
                 }
@@ -176,6 +181,14 @@ namespace LuanShi.Engine
                 UnitTypesActive);
             if (!parsed.Ok)
             {
+                // CLOSE is one request with no repair: an unusable reply is a failed close.
+                if (LoopActive && _loopStage == LoopStage.Close)
+                {
+                    LoopCloseNotCompleted(flight, response,
+                        LlmResponseDiagnostics.IsBudgetExhaustedEmpty(response, flight.MaxOutputTokens)
+                            ? "reply_empty_output_budget_exhausted" : "invalid_reply: " + parsed.Error);
+                    return;
+                }
                 InvalidThisTurn++;
                 LastSummary = null;
                 LastWrittenSummary = null;
@@ -236,6 +249,9 @@ namespace LuanShi.Engine
             }
 
             LlmAction action = parsed.Action;
+            // THINK and CLOSE execute nothing: an order (or end_turn) there is never submitted.
+            if (LoopActive && _loopStage == LoopStage.Think) { HandleLoopThinkOrder(flight, response); return; }
+            if (LoopActive && _loopStage == LoopStage.Close) { HandleLoopCloseReply(flight, response, action); return; }
             LastWrittenSummary = Limit(Redact(action.Summary), 200);
             LastWrittenReason = Limit(Redact(action.Reason), 240);
             LastSummary = Limit(Redact(!string.IsNullOrEmpty(action.Summary) ? action.Summary : action.Reason), 200);
@@ -251,6 +267,13 @@ namespace LuanShi.Engine
                 StoreMemory(LlmMemoryExtractor.FromSummary(_gameId, _seatId, flight.Season,
                     action.Summary ?? action.Reason));
                 AddActivity("result", "Turn ended by model.");
+                if (LoopActive)
+                {
+                    // Close still runs after a voluntary end_turn, before the host ends the turn.
+                    WriteRecord(flight, response, true, null, null, null);
+                    LoopBeginClose(EndReason.ModelEndedTurn, null, "end_turn", "you ended your turn");
+                    return;
+                }
                 EndReason = EndReason.ModelEndedTurn;
                 FinishTerminal(RunnerState.Finished, "end_turn");
                 WriteRecord(flight, response, true, null, null, null);
@@ -352,6 +375,7 @@ namespace LuanShi.Engine
                 AddHistory(HistoryLine(action, "rejected: " + resultError));
                 Status = "order rejected; continuing";
             }
+            if (LoopActive) LoopCaptureAccount(flight, action, accepted, resultError);
             StoreMemory(LlmMemoryExtractor.FromAction(_gameId, _seatId, flight.Season,
                 action, accepted, resultError));
             StoreMemory(LlmMemoryExtractor.FromSummary(_gameId, _seatId, flight.Season,
@@ -385,8 +409,19 @@ namespace LuanShi.Engine
                 // rejected order keeps thinking legal without spending that slot.
                 if (accepted && _acceptedActionsThisTurn >= _config.MaxActionsPerTurn)
                 {
-                    FinishLimit("action limit reached", EndReason.ActionLimit);
-                    WriteRecord(flight, response, true, commandJson, resultOk, resultError);
+                    if (LoopActive)
+                    {
+                        // The closing request runs before the host ends the turn; the turn keeps
+                        // its action-limit ending whatever the close does.
+                        WriteRecord(flight, response, true, commandJson, resultOk, resultError);
+                        LoopBeginClose(EndReason.ActionLimit, "action limit reached",
+                            "limit: action limit reached", "you used your action limit");
+                    }
+                    else
+                    {
+                        FinishLimit("action limit reached", EndReason.ActionLimit);
+                        WriteRecord(flight, response, true, commandJson, resultOk, resultError);
+                    }
                 }
                 else
                 {

@@ -305,7 +305,7 @@ namespace LuanShi.Engine
             List<EventView> actorNewEvents = DemoActionDescriber.NewEventsSince(actorBefore, actorAfter);
 
             bool isInquiry = !string.IsNullOrEmpty(req.InquiryTool);
-            bool isNote = !isInquiry && IsDeliberationNoteRecord(req);
+            bool isNote = !isInquiry && (IsDeliberationNoteRecord(req) || IsLoopCloseRecord(req));
             string specific = BuildStepSpecificConsequence(isInquiry, isNote, req);
 
             evt.ConsequencesSummary = !string.IsNullOrEmpty(specific)

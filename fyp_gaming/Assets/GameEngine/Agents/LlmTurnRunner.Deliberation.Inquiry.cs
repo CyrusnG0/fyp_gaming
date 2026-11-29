@@ -128,6 +128,7 @@ namespace LuanShi.Engine
             _deliberationLedger.Settle(admission.ReservationId,
                 new DeliberationSettlement { ElapsedMillis = 0, Failed = technicalFailure });
 
+            LoopCount("inquiry");
             _pendingInquiryResult = resultJson;
             _pendingStepInquiryPreview = Limit(DemoInspectionExtractor.SummarizeInquiryResultJson(Redact(resultJson)), 300);
             RetainInquiryResult(resultJson);
@@ -213,6 +214,12 @@ namespace LuanShi.Engine
             // The saved text is shown whole in the step record, replay and spectator views.
             _pendingStepNoteText = text != null ? Redact(text) : null;
 
+            if (error != null && LoopActive && _loopStage == LoopStage.Close)
+            {
+                SetDeliberationEvent("note", null, "invalid:" + error, 0, null, flight);
+                LoopCloseNotCompleted(flight, response, "invalid_note: " + error);
+                return;
+            }
             if (error != null)
             {
                 InvalidThisTurn++;
@@ -237,6 +244,12 @@ namespace LuanShi.Engine
             var noteTimer = Stopwatch.StartNew();
             if (!NoteStore.Save(_deliberationMatchId, _seatId, text, _season))
             {
+                if (LoopActive && _loopStage == LoopStage.Close)
+                {
+                    SetDeliberationEvent("note", null, "storage_failed", noteTimer.ElapsedMilliseconds, null, flight);
+                    LoopCloseNotCompleted(flight, response, "note_storage_failed");
+                    return;
+                }
                 InvalidThisTurn++;
                 SetDeliberationEvent("note", null, "storage_failed", noteTimer.ElapsedMilliseconds, null, flight);
                 LastResult = "strategic note storage failed";
@@ -263,7 +276,22 @@ namespace LuanShi.Engine
             AddActivity("note", "Strategic note saved (" + text.Length + " chars).");
             AddHistory("note saved (" + text.Length + " chars)");
             Status = "note saved; requesting next decision";
+            LoopCount("note");
             WriteRecord(flight, response, true, null, null, null);
+            if (LoopActive && _loopStage == LoopStage.Close)
+            {
+                // Completed only now: the note is in the store.
+                _closeOutcome = "completed";
+                _closeNoteChars = text.Length;
+                LoopFinishPending();
+                return;
+            }
+            if (LoopActive && _loopStage == LoopStage.Think)
+            {
+                _thinkNoteSaved = true;
+                _thinkNoteChars = text.Length;
+                _loopStage = LoopStage.Act;
+            }
             StartRequest();
         }
     }

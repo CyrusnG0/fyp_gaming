@@ -163,7 +163,8 @@ namespace LuanShi.Engine
             for (int i = 0; i < _bundle.Requests.Count; i++)
             {
                 var req = _bundle.Requests[i];
-                if (!string.IsNullOrEmpty(req.InquiryTool) || IsDeliberationNoteRecord(req)) continue;
+                if (!string.IsNullOrEmpty(req.InquiryTool) || IsDeliberationNoteRecord(req)
+                    || IsLoopCloseRecord(req)) continue;
                 if (IsEndTurnRecord(req, _allowAttack, _allowResearch, _allowDiplomacy, _allowGarrisonConversion))
                 {
                     if (req.ResultOk) _expectedVoluntaryEndTurns++;
@@ -359,7 +360,8 @@ namespace LuanShi.Engine
             Dictionary<string, Observation> beforeBySeat = CaptureSeatObservations();
 
             bool isInquiry = !string.IsNullOrEmpty(req.InquiryTool);
-            bool isNote = !isInquiry && IsDeliberationNoteRecord(req);
+            // A closing request executes nothing: it replays as an inert note-like step.
+            bool isNote = !isInquiry && (IsDeliberationNoteRecord(req) || IsLoopCloseRecord(req));
             string reqController = EffectiveControllerType(req);
             bool isLlmController = string.Equals(reqController, ControllerType.Llm, StringComparison.Ordinal);
 
@@ -400,8 +402,14 @@ namespace LuanShi.Engine
                     bool endResOk = false;
                     if (_turnOpen && _currentTurnToken != 0)
                     {
-                        _engine.EndSeatTurn(_currentTurnToken);
-                        _turnOpen = false;
+                        // A closing request recorded after this end_turn ran before the host ended
+                        // the turn: keep the turn open so its observation matches; it ends on the
+                        // normal turn boundary below.
+                        if (!NextRecordIsCloseOfSameTurn(req))
+                        {
+                            _engine.EndSeatTurn(_currentTurnToken);
+                            _turnOpen = false;
+                        }
                         endResOk = true;
                     }
 
@@ -662,6 +670,18 @@ namespace LuanShi.Engine
             if (string.IsNullOrWhiteSpace(req.RawModelText)) return false;
             if (!StrictJson.TryParseUnbounded(req.RawModelText, out JsonNode root, out _)) return false;
             return root is JsonObject obj && obj.TryGet("note", out _);
+        }
+
+        internal static bool IsLoopCloseRecord(ReplayRequestRecord req)
+            => req != null && string.Equals(req.LoopStage, "close", StringComparison.Ordinal);
+
+        private bool NextRecordIsCloseOfSameTurn(ReplayRequestRecord req)
+        {
+            int next = _currentRequestIndex + 1;
+            if (next >= _bundle.Requests.Count) return false;
+            ReplayRequestRecord n = _bundle.Requests[next];
+            return IsLoopCloseRecord(n) && string.Equals(n.SeatId, req.SeatId, StringComparison.Ordinal)
+                && n.TurnToken == req.TurnToken && n.Season == req.Season;
         }
 
         private static bool IsEndTurnRecord(ReplayRequestRecord req, bool allowAttack, bool allowResearch,

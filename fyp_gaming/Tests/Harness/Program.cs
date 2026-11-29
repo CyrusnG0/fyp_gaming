@@ -58,6 +58,16 @@ internal static partial class Harness
     {
         if (!TryApplyPromptVersionSwitch(args, out int promptExit)) return promptExit;
 
+        if (args != null && Array.IndexOf(args, "--only-loop") >= 0)
+        {
+            RunReflectionLoop();
+            RunReflectionLoopDiff();
+            RunReflectionLoopMetrics();
+            RunReflectionLoopSpectator();
+            Console.WriteLine(passed + " passed, " + failed + " failed");
+            return failed == 0 ? 0 : 1;
+        }
+
         if (args != null && Array.IndexOf(args, "--only-empty-retry") >= 0)
         {
             RunEmptyLengthRetry();
@@ -167,6 +177,10 @@ internal static partial class Harness
         RunEmptyLengthRetry();
         RunEmptyLengthRetryRich();
         RunLiveConfigProbe();
+        RunReflectionLoop();
+        RunReflectionLoopDiff();
+        RunReflectionLoopMetrics();
+        RunReflectionLoopSpectator();
         RunCombatMovementRehearsal();
         RunReplayBootstrap();
         RunReplayPaidMatch();

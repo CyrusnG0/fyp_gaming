@@ -53,6 +53,9 @@ namespace LuanShi.Engine
                 sb.Append(",\"garrison_conversion\":true");
             if (config != null && config.EnableUnitTypes)
                 sb.Append(",\"unit_types\":true");
+            // Only a reflection-loop run carries this key, so other bootstraps stay byte-identical.
+            if (config != null && config.ReflectionLoopActive)
+                sb.Append(",\"reflection_loop\":true");
             sb.Append(",\"diplomacy\":").Append(B(config != null && config.EnableDiplomacy));
             sb.Append(",\"manual_lookup\":").Append(B(config != null && config.EnableManualLookup));
             sb.Append(",\"deliberation\":").Append(B(config != null && config.EnableDeliberation));

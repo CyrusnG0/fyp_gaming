@@ -275,7 +275,8 @@ namespace LuanShi.Engine
                 case "session_output_tokens_exhausted":
                 // A configuration that cannot run safely applies to every seat; skipping seats on it
                 // reported an empty match as Completed.
-                case "experiment_configuration": return true;
+                case "experiment_configuration":
+                case "reflection_loop_configuration": return true;
                 default: return false;
             }
         }

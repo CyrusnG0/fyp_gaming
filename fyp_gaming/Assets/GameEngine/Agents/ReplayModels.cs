@@ -139,6 +139,8 @@ namespace LuanShi.Engine
         public string ResultError;
         /// <summary>Recorded inquiry_tool (empty when the record is not an inquiry or the field is absent).</summary>
         public string InquiryTool;
+        /// <summary>Reflection-loop stage (think | act | close) from the record's loop object; null when absent.</summary>
+        public string LoopStage;
         /// <summary>Recorded bounded inquiry result size; present when the runner wrote an inquiry result.</summary>
         public int? InquiryResultChars;
         /// <summary>Recorded observation events included in the prompt (from context_report or completeness section).</summary>

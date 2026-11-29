@@ -253,6 +253,8 @@ namespace LuanShi.Engine
                         side.Notes++;
                         continue;
                     }
+                    // A closing request that was not a saved note executed nothing.
+                    if (ReplaySession.IsLoopCloseRecord(req)) continue;
 
                     if (!req.ParseOk) { lookupsKnown = false; side.InvalidRequests++; continue; }
                     if (string.IsNullOrEmpty(req.RawModelText))

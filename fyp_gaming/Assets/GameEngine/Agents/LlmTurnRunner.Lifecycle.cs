@@ -117,6 +117,8 @@ namespace LuanShi.Engine
 
         private void FinishTerminal(RunnerState state, string status)
         {
+            // A stop reached while the closing request is pending belongs to the close, not the turn.
+            LoopInterceptTerminal(ref state, ref status);
             _generation++;
             DropInflight();
             _clock?.Stop();

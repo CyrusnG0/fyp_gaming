@@ -50,6 +50,8 @@ namespace LuanShi.Engine
             public int TurnToken;
             /// <summary>Ledger reservation held for this provider round-trip (null when deliberation is off).</summary>
             public string DeliberationReservationId;
+            /// <summary>Reflection-loop evidence for this request (null when the loop is off).</summary>
+            public string LoopJson;
         }
 
         private readonly ILlmTransport _transport;
@@ -216,6 +218,7 @@ namespace LuanShi.Engine
             EndReason = EndReason.None;
             _endTurnCalled = false;
             _emptyLengthRetriedThisTurn = false;
+            ResetLoopTurnState();
             _generation++;
             _clock = Stopwatch.StartNew();
             AddActivity("turn", "Turn started.");
@@ -285,8 +288,12 @@ namespace LuanShi.Engine
         private void StartRequest()
         {
             if (!IsRunning) return;
+            // Refuse to run a reflection loop whose caps cannot fit THINK + an order + CLOSE.
+            if (LoopConfigInvalid()) return;
             if (TurnTimeExpired()) { FinishLimit("turn time limit reached", EndReason.TurnTimeLimit); return; }
             if (!ExperimentPreflight()) return;
+            // Keep the last request slot of the turn/session for CLOSE (no-op unless the loop is on).
+            if (!LoopReserveOk()) return;
             // Deliberation mode delegates request/action/session admission to the shared per-match
             // ledger. The legacy counters remain display evidence only in that mode. Feature-off
             // keeps the exact historical checks below.
@@ -443,6 +450,11 @@ namespace LuanShi.Engine
                 PromptBuilder.ApplyFourFrontiersRules(observation.ScenarioId, ref system, ref promptVersion);
                 schemaHash = PromptBuilder.GarrisonConversionHash(system);
             }
+            if (LoopActive)
+            {
+                PromptBuilder.ApplyReflectionLoop(ref system, ref promptVersion);
+                schemaHash = PromptBuilder.GarrisonConversionHash(system);
+            }
             IReadOnlyList<LlmMemory> relevantMemories = LlmMemoryRetriever.Select(
                 _memories, observation, options);
             int requestsLeft = RemainingRequests();
@@ -450,6 +462,9 @@ namespace LuanShi.Engine
             int actionsLeft = deliberation
                 ? Math.Max(0, _config.MaxActionsPerTurn - _acceptedActionsThisTurn)
                 : RemainingActions();
+            // Reflection loop: the stage block and (after an order) the engine-confirmed account of it.
+            LoopDiffResult loopDiff = null;
+            string loopSection = LoopActive ? LoopBuildSection(observation, requestsLeft, out loopDiff) : null;
             // Deliberation uses the richer builder even for a non-planning host: with a null
             // movement view and no attacks it emits the same domestic body plus the private note,
             // retained results and the deliberation identity.
@@ -461,7 +476,8 @@ namespace LuanShi.Engine
                 // is exactly the JSON this prompt carries, including its configured event cap.
                 if (!TryBuildRichPrompt(observation, options, movement, attacks, persona, inquiryResult,
                         promptVersion, system.Length, requestsLeft, actionsLeft,
-                        diplomacySection == null ? 0 : diplomacySection.Length,
+                        (diplomacySection == null ? 0 : diplomacySection.Length)
+                            + (loopSection == null ? 0 : loopSection.Length),
                         out user, out string richObservation))
                     return;
                 observationJson = richObservation;
@@ -516,9 +532,22 @@ namespace LuanShi.Engine
             // fails closed on the size check below. The version line is then aligned with the system
             // prompt and the run record, because the shared builders carry no diplomacy flag.
             if (diplomacy) user = PromptBuilder.InsertDiplomacySection(user, diplomacySection);
-            if (diplomacy || _config.EnableGarrisonConversion || actionReference || unitTypes)
+            bool loopDiffOmitted = false;
+            if (loopSection != null)
+            {
+                // The account never causes a prompt-size failure of its own: if it cannot fit, an
+                // explicit "unknown" line replaces it and the record says it was omitted for size.
+                if (!rich && loopDiff != null
+                    && system.Length + user.Length + loopSection.Length > promptLimit)
+                {
+                    loopSection = LoopSectionWithoutDiff(requestsLeft, out loopDiff);
+                    loopDiffOmitted = true;
+                }
+                user = PromptBuilder.InsertBeforeCandidates(user, loopSection);
+            }
+            if (diplomacy || _config.EnableGarrisonConversion || actionReference || unitTypes || loopSection != null)
                 user = PromptBuilder.ApplyDiplomacyVersion(user, promptVersion);
-            if ((_config.EnableGarrisonConversion || actionReference || unitTypes) && LastSpatialTruncation != null)
+            if ((_config.EnableGarrisonConversion || actionReference || unitTypes || loopSection != null) && LastSpatialTruncation != null)
             {
                 LastSpatialTruncation.SystemChars = system.Length;
                 LastSpatialTruncation.UserChars = user.Length;
@@ -540,6 +569,8 @@ namespace LuanShi.Engine
             if (deliberation && !TryDispatchDeliberationRequest(out requestAdmission)) return;
 
             RecordExperimentSettings(promptVersion, schemaHash);
+            string loopJson = LoopActive
+                ? LoopRequestJson(loopDiff, loopDiffOmitted, !string.IsNullOrEmpty(strategicNote)) : null;
             LastPromptVersion = promptVersion;
             LastObservationHash = Hash(observationJson);
             LastObservationChars = observationJson != null ? observationJson.Length : 0;
@@ -579,6 +610,7 @@ namespace LuanShi.Engine
             DropInflight();
             RequestsThisTurn++;
             TotalRequests++;
+            if (LoopActive) _loopTally[(int)_loopStage].Requests++;
             _generation++;
             _cts = cts;
             _inflight = new InFlight
@@ -599,6 +631,7 @@ namespace LuanShi.Engine
                 SeatId = _seatId,
                 TurnToken = _turnToken,
                 DeliberationReservationId = requestAdmission?.ReservationId,
+                LoopJson = loopJson,
             };
             State = RunnerState.Requesting;
             Status = "requesting response " + index;

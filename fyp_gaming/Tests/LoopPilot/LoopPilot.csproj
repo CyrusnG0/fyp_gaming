@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Headless THINK/ACT/CLOSE pilot runner and report. Compiles the real engine sources directly.
+       Run it with dotnet run on this project in Release, passing "run" or "report" and the options
+       listed in Program.cs after the usual double dash separator.
+       A live run needs the allow-live flag and an API key in the environment; the key is never printed. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>LoopPilot</AssemblyName>
+    <EngineRoot Condition="'$(EngineRoot)' == ''">$(MSBuildThisFileDirectory)../..</EngineRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="$(EngineRoot)/Assets/GameEngine/**/*.cs" />
+    <None Include="../Harness/demo-map.json" Link="demo-map.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

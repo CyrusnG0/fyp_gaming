@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Flag-off fidelity probe. Compiles an engine tree directly and dumps prompt hashes plus normalised
+       run records for a fixed deterministic two-seat game, so the SAME file can be produced by two
+       commits and diffed. It references no reflection-loop API, so it builds on the base commit too.
+         dotnet build OffFidelityProbe.csproj -c Release -p:EngineRoot=<project dir of the tree> -o <out>
+         <out>/OffProbe.exe <dump.txt>
+       The per-build "engine_assembly_mvid" in the replay bootstrap always differs; mask it before diffing. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OffProbe</AssemblyName>
+    <EngineRoot Condition="'$(EngineRoot)' == ''">$(MSBuildThisFileDirectory)../..</EngineRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Probe.cs" />
+    <Compile Include="$(EngineRoot)/Assets/GameEngine/**/*.cs" />
+    <None Include="../Harness/demo-map.json" Link="demo-map.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
