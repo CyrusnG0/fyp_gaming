@@ -11,6 +11,8 @@ namespace LuanShi.Engine
         public string SeatId;
         public string Name;
         public string DefaultController = ControllerType.Llm;
+        /// <summary>Optional starting research points before Season 1's BeginSeason() income.</summary>
+        public int? ResearchPoints;
     }
 
     /// <summary>
@@ -76,11 +78,14 @@ namespace LuanShi.Engine
     /// are deliberately not added to <see cref="BalanceConfig"/> because they describe one match, not a
     /// rule that every match shares. Economy values are profile-derived unless explicitly overridden.
     /// </summary>
-    public sealed class CompactScenario
+    public sealed partial class CompactScenario
     {
         public const string CompactContactId = "compact-contact-v1";
         public const string CompactContactSwappedId = CompactContactId + "-swapped";
         public const int MaxFactions = 8;                // AGENTS.md #6: never hardcode more than the engine allows
+
+        public bool IsSwapped => !string.IsNullOrEmpty(ScenarioId)
+            && ScenarioId.EndsWith("-swapped", StringComparison.Ordinal);
 
         /// <summary>
         /// Mirrored opening (2026-11-14 fairness review). Every distance that decides the opening race
@@ -192,13 +197,15 @@ namespace LuanShi.Engine
         {
             if (key == CompactContactId) { scenario = CompactContact; return true; }
             if (key == CompactContactSwappedId) { scenario = CompactContact.WithSeatsSwapped(); return true; }
+            if (key == CityApproachId) { scenario = CityApproach; return true; }
+            if (key == CityApproachSwappedId) { scenario = CityApproach.WithSeatsSwapped(); return true; }
             scenario = null;
             return false;
         }
 
         /// <summary>All selectable scenario keys, for a host's picker and for evidence.</summary>
         public static IReadOnlyList<string> Keys { get; } =
-            Array.AsReadOnly(new[] { CompactContactId, CompactContactSwappedId });
+            Array.AsReadOnly(new[] { CompactContactId, CompactContactSwappedId, CityApproachId, CityApproachSwappedId });
 
         /// <summary>
         /// The same geography with the two seats exchanged (seat-0 plays what seat-1 played and vice
@@ -225,6 +232,7 @@ namespace LuanShi.Engine
                 factions.Add(new ScenarioFaction
                 {
                     SeatId = Map(f.SeatId), Name = f.Name, DefaultController = f.DefaultController,
+                    ResearchPoints = f.ResearchPoints,
                 });
             }
 
@@ -287,6 +295,7 @@ namespace LuanShi.Engine
                     SeatId = fac.SeatId,
                     Name = fac.Name,
                     Controller = controllerOf != null ? controllerOf(fac) : fac.DefaultController,
+                    ResearchPoints = fac.ResearchPoints ?? 0,
                 });
 
             var cities = new List<CityState>();
@@ -363,6 +372,8 @@ namespace LuanShi.Engine
                 if (!seatIds.Add(fac.SeatId)) problems.Add("duplicate seat " + fac.SeatId);
                 if (string.IsNullOrEmpty(fac.Name)) problems.Add("seat " + fac.SeatId + " has no name");
                 if (string.IsNullOrEmpty(fac.DefaultController)) problems.Add("seat " + fac.SeatId + " has no controller");
+                if (fac.ResearchPoints.HasValue && fac.ResearchPoints.Value < 0)
+                    problems.Add("seat " + fac.SeatId + " has negative research points");
             }
 
             var cityIds = new HashSet<string>(StringComparer.Ordinal);
@@ -447,7 +458,9 @@ namespace LuanShi.Engine
             var factions = new List<string>();
             foreach (var f in Factions)
                 factions.Add("{\"seat_id\":" + MiniJson.Str(f.SeatId) + ",\"name\":" + MiniJson.Str(f.Name)
-                    + ",\"default_controller\":" + MiniJson.Str(f.DefaultController) + "}");
+                    + ",\"default_controller\":" + MiniJson.Str(f.DefaultController)
+                    + (f.ResearchPoints.HasValue ? ",\"research_points\":" + MiniJson.Num(f.ResearchPoints.Value) : "")
+                    + "}");
             sb.Append(",\"factions\":").Append(MiniJson.Array(factions));
 
             var cities = new List<string>();

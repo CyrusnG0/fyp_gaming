@@ -23,7 +23,7 @@ namespace LuanShi
                 throw new Exception("Unknown scenario: " + scenarioKey);
 
             chosen.Apply(engine, faction => ControlOf(faction.SeatId));
-            if (chosen.ScenarioId == CompactScenario.CompactContactSwappedId)
+            if (chosen.IsSwapped)
             {
                 Color weiColor = factionColors[SeatA];
                 factionColors[SeatA] = factionColors[SeatB];

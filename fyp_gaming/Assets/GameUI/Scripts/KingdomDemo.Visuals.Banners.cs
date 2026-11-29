@@ -120,6 +120,7 @@ namespace LuanShi
             spawnPosition.y = 0.5f;
             var go = Instantiate(source, spawnPosition, Quaternion.Euler(45f, 0f, 0f));
             go.name = "ArmyBanner_" + army.Id;
+            go.SetActive(true);   // scene sources are deactivated when an opt-in scenario hides the built-in roster
             foreach (var sourceRenderer in go.GetComponentsInChildren<Renderer>())
                 sourceRenderer.enabled = false;
 

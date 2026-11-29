@@ -49,7 +49,7 @@ namespace LuanShi
         [Header("Game setup")]
         public int randomSeed = 12345;
         public string balanceProfile = "standard";
-        [Tooltip("Optional starting scenario key (see CompactScenario.Keys, e.g. compact-contact-v1). " +
+        [Tooltip("Optional starting scenario key (see CompactScenario.Keys, e.g. compact-contact-v1 or city-approach-v1). " +
                  "Empty keeps the built-in demo roster. A scenario replaces factions, cities, armies " +
                  "and towers from data and applies to both the single-agent and the spectator mode; " +
                  "it never edits or saves this scene.")]

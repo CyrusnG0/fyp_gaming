@@ -146,6 +146,7 @@ internal static partial class Harness
         RunSpatialContext();
         RunVisibleMarchRunner();
         RunCompactScenario();
+        RunCityApproachScenario();
         RunCombatMovementRehearsal();
         RunReplayBootstrap();
         RunReplayPaidMatch();

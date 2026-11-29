@@ -62,8 +62,10 @@ namespace LuanShi
                 if (useFakeLlm && agentFake != null)
                     ResetFakeSpectatorQueue(FirstSpectatorSeat(), Mathf.Max(0, spectatorSeasons));
                 RefreshSpectatorView();
-                Debug.Log("[KingdomDemo] spectator pilot ready: " + spectatorSeasons + " seasons, run "
-                          + agentRunner.RunId);
+                string activeScenario = string.IsNullOrEmpty(engine.State.ScenarioId)
+                    ? "default" : engine.State.ScenarioId;
+                Debug.Log("[KingdomDemo] spectator pilot ready: " + spectatorSeasons + " seasons, scenario "
+                          + activeScenario + ", run " + agentRunner.RunId);
             }
             catch (Exception e)
             {
