@@ -172,6 +172,13 @@ namespace LuanShi.Engine
         public int MaxInvalidPerTurn = 2;
         public int MaxTurnSeconds = 60;
         public int RequestTimeoutMs = 25000;
+
+        /// <summary>
+        /// Opt-in: ask the provider to stream the reply (server-sent events) and reassemble it. A long
+        /// non-streaming reply sends no bytes until it is complete, which a proxy or CDN can cut off
+        /// (observed at about 60 s). Default false keeps every request and record byte-identical.
+        /// </summary>
+        public bool StreamResponse;
         public int MaxOutputTokens = 400;
 
         /// <summary>
@@ -281,6 +288,7 @@ namespace LuanShi.Engine
             sb.Append("; invalid/turn=").Append(MaxInvalidPerTurn.ToString(CultureInfo.InvariantCulture));
             sb.Append("; max_turn_seconds=").Append(MaxTurnSeconds.ToString(CultureInfo.InvariantCulture));
             sb.Append("; request_timeout_ms=").Append(RequestTimeoutMs.ToString(CultureInfo.InvariantCulture));
+            if (StreamResponse) sb.Append("; stream_response=true");
             sb.Append("; max_output_tokens=").Append(MaxOutputTokens.ToString(CultureInfo.InvariantCulture));
             // Written only when set, so a default configuration keeps its exact historical text.
             if (DiversifiedMarchOptions) sb.Append("; march_options=diversified");
@@ -352,6 +360,7 @@ namespace LuanShi.Engine
                         ReasoningEffort = field.Value is JsonString effort
                             ? effort.Value.Trim().ToLowerInvariant() : "<non-string>";
                         break;
+                    case "stream_response": StreamResponse = Bool(field.Value, StreamResponse); break;
                     case "request_timeout_ms": RequestTimeoutMs = Int(field.Value, RequestTimeoutMs); break;
                     case "max_output_tokens": MaxOutputTokens = Int(field.Value, MaxOutputTokens); break;
                     case "retry_empty_length_once_per_turn":

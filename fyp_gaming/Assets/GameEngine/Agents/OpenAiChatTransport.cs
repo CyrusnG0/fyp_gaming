@@ -16,7 +16,7 @@ namespace LuanShi.Engine
     /// provider I/O. The bearer key is read once at construction and never logged, serialized or
     /// included in an error detail.
     /// </summary>
-    public sealed class OpenAiChatTransport : ILlmTransport
+    public sealed partial class OpenAiChatTransport : ILlmTransport
     {
         /// <summary>Provider response bodies larger than this are rejected without buffering them.</summary>
         public const int MaxResponseBytes = 1024 * 1024;
@@ -69,8 +69,12 @@ namespace LuanShi.Engine
                 {
                     cts.CancelAfter(timeoutMs);
                     message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
-                    message.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("gzip"));
-                    message.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("deflate"));
+                    // A stream is read incrementally, so it is requested uncompressed.
+                    if (!_config.StreamResponse)
+                    {
+                        message.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("gzip"));
+                        message.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("deflate"));
+                    }
                     message.Content = new StringContent(BuildBody(req, maxTokens), Encoding.UTF8,
                         "application/json");
 
@@ -90,7 +94,9 @@ namespace LuanShi.Engine
 
                         // The body is read for success and failure alike so local evidence can keep the
                         // exact provider response. It is bounded and never enters ErrorDetail.
-                        BodyRead body = await ReadResponseBodyAsync(response, cts.Token);
+                        BodyRead body = _config.StreamResponse && response.IsSuccessStatusCode
+                            ? await ReadStreamedBodyAsync(response, cts.Token)
+                            : await ReadResponseBodyAsync(response, cts.Token);
                         if (body == null || body.TooLarge)
                         {
                             cts.Cancel();
@@ -142,7 +148,9 @@ namespace LuanShi.Engine
             string effort = _config.EffectiveReasoningEffort;
             if (effort.Length > 0)
                 sb.Append(",\"reasoning_effort\":").Append(MiniJson.Str(effort));
-            sb.Append(",\"stream\":false");
+            sb.Append(_config.StreamResponse
+                ? ",\"stream\":true,\"stream_options\":{\"include_usage\":true}"
+                : ",\"stream\":false");
             if (_config.JsonMode)
                 sb.Append(",\"response_format\":{\"type\":\"json_object\"}");
             sb.Append('}');

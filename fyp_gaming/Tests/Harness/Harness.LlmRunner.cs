@@ -36,6 +36,7 @@ internal static partial class Harness
         RunLlmLiveSmokeOffline();
         RunLlmHardeningB4();
         RunLlmHardeningB5();
+        RunLlmStream();
         RunSpectatorSession();
     }
 

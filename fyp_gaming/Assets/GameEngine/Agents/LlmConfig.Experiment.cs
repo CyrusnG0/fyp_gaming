@@ -305,6 +305,7 @@ namespace LuanShi.Engine
             // Written only when opted in, so every existing run record stays byte-identical.
             if (MaxUnknownTransportRequests > 0)
                 AppendInt(sb, "max_unknown_transport_requests", MaxUnknownTransportRequests);
+            if (StreamResponse) sb.Append(",\"stream_response\":true");
             sb.Append(",\"token_budget_enforced_by\":\"runner_provider_ceiling\"");
             sb.Append('}');
             return sb.ToString();
