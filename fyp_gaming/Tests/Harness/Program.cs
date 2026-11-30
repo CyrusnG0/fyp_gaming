@@ -64,6 +64,7 @@ internal static partial class Harness
             RunReflectionLoopDiff();
             RunReflectionLoopMetrics();
             RunReflectionLoopSpectator();
+            RunThreeCityLoop();
             Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;
         }
@@ -181,6 +182,7 @@ internal static partial class Harness
         RunReflectionLoopDiff();
         RunReflectionLoopMetrics();
         RunReflectionLoopSpectator();
+        RunThreeCityLoop();
         RunCombatMovementRehearsal();
         RunReplayBootstrap();
         RunReplayPaidMatch();
