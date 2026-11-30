@@ -23,6 +23,10 @@ namespace LuanShi.Engine
         private static string StripFourFrontiersSuffix(string version)
         {
             if (string.IsNullOrEmpty(version)) return version;
+            // The reflection-loop identity is appended after the scoring suffix; every recognition
+            // chain starts here, so a loop recording is read with the same rules as a loop-off one.
+            if (version.EndsWith(LoopVersionSuffix, StringComparison.Ordinal))
+                version = version.Substring(0, version.Length - LoopVersionSuffix.Length);
             if (version.EndsWith(FourFrontiersVersionSuffix, StringComparison.Ordinal))
                 return version.Substring(0, version.Length - FourFrontiersVersionSuffix.Length);
             if (version.EndsWith(LegacyFourFrontiersVersionSuffix, StringComparison.Ordinal))
