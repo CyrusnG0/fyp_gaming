@@ -103,7 +103,8 @@ namespace LuanShi
             string explanationText,
             string consequenceText,
             string footerHint,
-            string recordedContextText = null)
+            string recordedContextText = null,
+            string explanationHeaderOverride = null)
         {
             var cardRect = new Rect(x, y, width, height);
             FillRect(cardRect, PanelEdge);
@@ -142,7 +143,9 @@ namespace LuanShi
             float midH = Mathf.Max(28f, (y + height - 2f - footStripH) - midY);
             Rect viewRect = new Rect(x + pad, midY, width - pad * 2f, midH);
 
-            string expHeader = $"{DemoDisclosurePolicy.ExplanationLabel} ({DemoDisclosurePolicy.ExplanationDisclaimer}):";
+            string expHeader = !string.IsNullOrEmpty(explanationHeaderOverride)
+                ? explanationHeaderOverride
+                : $"{DemoDisclosurePolicy.ExplanationLabel} ({DemoDisclosurePolicy.ExplanationDisclaimer}):";
             string safeExp = string.IsNullOrEmpty(explanationText) ? DemoDisclosurePolicy.NoExplanationRecorded : explanationText;
             string safeConseq = string.IsNullOrEmpty(consequenceText) ? "Delta unavailable." : consequenceText;
             bool hasCtx = !string.IsNullOrEmpty(recordedContextText);

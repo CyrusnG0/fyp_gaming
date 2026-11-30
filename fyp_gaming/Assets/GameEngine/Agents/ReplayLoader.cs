@@ -468,6 +468,10 @@ namespace LuanShi.Engine
 
                     string cmdSummary = ExtractFieldFromJson(rec.CommandJson, "summary") ?? ExtractFieldFromJson(rec.RawModelText, "summary");
                     string cmdReason = ExtractFieldFromJson(rec.CommandJson, "reason") ?? ExtractFieldFromJson(rec.RawModelText, "reason");
+                    string cmdType = ExtractFieldFromJson(rec.CommandJson, "type") ?? ExtractFieldFromJson(rec.RawModelText, "type");
+                    string cmdProposalText = string.Equals(cmdType, ActionType.ProposeTreaty, StringComparison.Ordinal)
+                        ? (ExtractFieldFromJson(rec.CommandJson, "text") ?? ExtractFieldFromJson(rec.RawModelText, "text"))
+                        : null;
 
                     string key = (rec.RequestIndex > 0 && !string.IsNullOrEmpty(rec.RunId) && !string.IsNullOrEmpty(rec.SeatId) && rec.Season > 0)
                         ? $"{rec.RunId}:{rec.SeatId}:{rec.Season}:{rec.RequestIndex}"
@@ -486,6 +490,13 @@ namespace LuanShi.Engine
                                 rec.RecordedObservationEventsAvailable = pAvail;
                         }
                         rec.ResponseContentText = !string.IsNullOrEmpty(ex.ContentText) ? ex.ContentText : rec.RawModelText;
+                        if (string.IsNullOrEmpty(cmdProposalText))
+                        {
+                            string exType = cmdType ?? ExtractFieldFromJson(ex.ContentText, "type");
+                            if (string.Equals(exType, ActionType.ProposeTreaty, StringComparison.Ordinal))
+                                cmdProposalText = ExtractFieldFromJson(ex.ContentText, "text");
+                        }
+                        rec.RecordedProposalText = cmdProposalText;
                         rec.RecordedSummary = !string.IsNullOrEmpty(ex.Summary) ? ex.Summary : cmdSummary;
                         rec.RecordedReason = !string.IsNullOrEmpty(ex.Reason) ? ex.Reason : cmdReason;
                         string expl = (!string.IsNullOrEmpty(ex.Explanation) && ex.Explanation != "unknown")
@@ -499,6 +510,7 @@ namespace LuanShi.Engine
                     else
                     {
                         rec.ResponseContentText = rec.RawModelText;
+                        rec.RecordedProposalText = cmdProposalText;
                         rec.RecordedSummary = cmdSummary;
                         rec.RecordedReason = cmdReason;
                         rec.RecordedExplanation = rec.RecordedSummary ?? rec.RecordedReason;

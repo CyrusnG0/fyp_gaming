@@ -291,8 +291,7 @@ namespace LuanShi
                 else
                 {
                     string okMark = evt.ResultOk ? "✓ " : "✗ ";
-                    string exp = evt.HasRecordedExplanation ? evt.ExplanationOrNone() : DemoDisclosurePolicy.NoExplanationRecorded;
-                    jsonFeed.Add($"{okMark}[Replay S{evt.Season} {evt.Faction}] {evt.PlainActionOrSummary()} — {DemoDisclosurePolicy.ExplanationLabel}: {exp}");
+                    jsonFeed.Add($"{okMark}[Replay S{evt.Season} {evt.Faction}] {evt.PlainActionOrSummary()} — {evt.FormatInlineFeedStatement()}");
                 }
             }
         }

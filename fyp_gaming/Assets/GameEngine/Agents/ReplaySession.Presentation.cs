@@ -314,7 +314,8 @@ namespace LuanShi.Engine
                     parsedCmd, isEndTurn, isInquiryOrNote, replayedParseOk, replayedOk,
                     req.ResultRecorded, replayedError, req.SeatId,
                     actorBefore, actorAfter, actorNewEvents, actorNewEvents, true,
-                    ResolveSeatName, ResolveCityName, ResolveArmyName,
+                    ResolveSeatName, ResolveCityName,
+                    id => ResolveActorArmyName(actorAfter, actorBefore, id),
                     req.IsProviderFailure, req.IsEmptyResponse);
 
             var perSeat = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -397,7 +398,27 @@ namespace LuanShi.Engine
                 null, null, visibleEvents, null, false,
                 ResolveSeatName,
                 id => DemoActionDescriber.SeatCityName(seatAfter ?? seatBefore, id),
-                id => DemoActionDescriber.SeatArmyName(seatAfter ?? seatBefore, id));
+                id => SeatArmyNameWithBefore(seatAfter, seatBefore, id));
+        }
+
+        private string ResolveActorArmyName(Observation afterObs, Observation beforeObs, string armyId)
+        {
+            if (string.IsNullOrEmpty(armyId)) return null;
+            ArmyView after = afterObs?.FindArmy(armyId);
+            if (after != null && !string.IsNullOrEmpty(after.Name)) return after.Name;
+            ArmyView before = beforeObs?.FindArmy(armyId);
+            if (before != null && !string.IsNullOrEmpty(before.Name)) return before.Name;
+            return ResolveArmyName(armyId);
+        }
+
+        private static string SeatArmyNameWithBefore(Observation afterObs, Observation beforeObs, string armyId)
+        {
+            if (string.IsNullOrEmpty(armyId)) return "army";
+            ArmyView after = afterObs?.FindArmy(armyId);
+            if (after != null && !string.IsNullOrEmpty(after.Name)) return after.Name;
+            ArmyView before = beforeObs?.FindArmy(armyId);
+            if (before != null && !string.IsNullOrEmpty(before.Name)) return before.Name;
+            return "unidentified army";
         }
 
         private string ResolveSeatName(string seatId)

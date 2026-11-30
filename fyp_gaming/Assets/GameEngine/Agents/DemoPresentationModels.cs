@@ -13,6 +13,9 @@ namespace LuanShi.Engine
         public const string ExplanationLabel = "Model's explanation";
         public const string ExplanationDisclaimer =
             "Model-authored statement; not verified private reasoning.";
+        public const string ProposalOfferLabel = "Treaty offer message";
+        public const string ProposalOfferDisclaimer =
+            "Offer text sent to recipient; no separate reason recorded.";
         public const string NoExplanationRecorded = "No explanation recorded.";
         public const string HiddenOpponentExplanation =
             "Hidden in this seat view (opponent private statement).";
@@ -63,6 +66,12 @@ namespace LuanShi.Engine
             if (!string.IsNullOrEmpty(r)) return r;
             string fb = CleanText(fallbackExplanation);
             return !string.IsNullOrEmpty(fb) ? fb : NoExplanationRecorded;
+        }
+
+        public static string FormatProposalOfferText(string proposalText)
+        {
+            string clean = CleanText(proposalText);
+            return !string.IsNullOrEmpty(clean) ? $"\"{clean}\"" : NoExplanationRecorded;
         }
 
         public static string CleanText(string value)

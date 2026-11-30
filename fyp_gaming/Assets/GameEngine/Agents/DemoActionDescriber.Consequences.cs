@@ -87,8 +87,12 @@ namespace LuanShi.Engine
                     }
                     case "treaty_ratified":
                     {
-                        string a = FactionText(Val(ev, "faction_a"), seatLabel);
-                        string b = FactionText(Val(ev, "faction_b"), seatLabel);
+                        string aId = Val(ev, "faction_a");
+                        if (string.IsNullOrEmpty(aId)) aId = Val(ev, "from_seat_id");
+                        string bId = Val(ev, "faction_b");
+                        if (string.IsNullOrEmpty(bId)) bId = Val(ev, "to_seat_id");
+                        string a = FactionText(aId, seatLabel);
+                        string b = FactionText(bId, seatLabel);
                         string tt = TreatyLabel(Val(ev, "treaty_type"));
                         string exp = Val(ev, "expiry_season");
                         string expText = !string.IsNullOrEmpty(exp) ? $"to S{exp}" : "expiry unavailable";
@@ -264,6 +268,42 @@ namespace LuanShi.Engine
                             parts.Add($"{verb} {armyRef} (+{troops} {unit})");
                         else if (!string.IsNullOrEmpty(mode))
                             parts.Add($"Garrison converted ({mode})");
+                        break;
+                    }
+                    case "army_garrisoned":
+                    {
+                        string mode = Val(ev, "mode");
+                        string cityId = Val(ev, "city_id");
+                        string armyId = Val(ev, "army_id");
+                        string troops = Val(ev, "troops");
+                        string unit = Val(ev, "unit_type");
+                        if (mode == "defensive_assault")
+                        {
+                            if (!string.IsNullOrEmpty(cityId) && HasKnownMetric(troops))
+                            {
+                                string city = EntityText(cityId, cityLabel, "city");
+                                string armyText = !string.IsNullOrEmpty(armyId) ? EntityText(armyId, armyLabel, "army") : null;
+                                string armyRef = !string.IsNullOrEmpty(armyText)
+                                    && !string.Equals(armyText, "army", StringComparison.Ordinal)
+                                    && !string.Equals(armyText, "unidentified army", StringComparison.Ordinal)
+                                    ? (!string.IsNullOrEmpty(armyId) && !string.Equals(armyText, armyId, StringComparison.Ordinal)
+                                        ? $"{armyText} ({armyId})" : armyText)
+                                    : (!string.IsNullOrEmpty(armyId) ? armyId : "field army");
+                                string unitSuffix = HasKnownMetric(unit) ? $" {unit}" : "";
+                                parts.Add($"Defending army {armyRef} (+{troops}{unitSuffix}) joined {city} garrison before siege");
+                            }
+                            else
+                            {
+                                parts.Add("Defending army joined garrison before siege (details hidden by fog)");
+                            }
+                        }
+                        else if (!string.IsNullOrEmpty(cityId) && HasKnownMetric(troops))
+                        {
+                            string city = EntityText(cityId, cityLabel, "city");
+                            string armyText = !string.IsNullOrEmpty(armyId) ? EntityText(armyId, armyLabel, "army") : "army";
+                            string unitSuffix = HasKnownMetric(unit) ? $" {unit}" : "";
+                            parts.Add($"Garrisoned {armyText} (+{troops}{unitSuffix}) into {city}");
+                        }
                         break;
                     }
                 }

@@ -537,6 +537,7 @@ namespace LuanShi.Engine
                 Explanation = req.RecordedExplanation,
                 SummaryText = req.RecordedSummary,
                 ReasonText = req.RecordedReason,
+                ProposalText = ResolveRecordedProposalText(req, actType),
                 HasRecordedExplanation = req.HasRecordedExplanation,
                 ReasoningTokens = req.ReasoningTokensReported,
                 ObservationHash = req.ObservationHash
@@ -662,6 +663,24 @@ namespace LuanShi.Engine
         }
 
         private void RecordScoreboard(int season) => _replayedScores.Add(new ReplaySeasonScoreboard { Season = season, Scores = CurrentScores() });
+
+        internal static string ResolveRecordedProposalText(ReplayRequestRecord req, string actType)
+        {
+            if (req == null || !string.Equals(actType, ActionType.ProposeTreaty, StringComparison.Ordinal))
+                return null;
+            if (!string.IsNullOrEmpty(req.RecordedProposalText))
+                return req.RecordedProposalText;
+            return ExtractProposalTextField(req.CommandJson) ?? ExtractProposalTextField(req.RawModelText);
+        }
+
+        private static string ExtractProposalTextField(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return null;
+            if (!StrictJson.TryParseLenientNumbers(json, out JsonNode root, out _) || !(root is JsonObject obj))
+                return null;
+            return obj.TryGet("text", out JsonNode node) && node is JsonString s && !string.IsNullOrEmpty(s.Value)
+                ? s.Value : null;
+        }
 
         internal static bool IsDeliberationNoteRecord(ReplayRequestRecord req)
         {

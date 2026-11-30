@@ -18,10 +18,16 @@ namespace LuanShi.Engine
     public static partial class PromptBuilder
     {
         /// <summary>
-        /// Appended to the prompt version. It sits before the garrison-conversion suffix so that
-        /// suffix stays last for <see cref="IsGarrisonConversionPromptVersion"/>.
+        /// Appended to the prompt version. Revision 2 updates the attack_city rule text to state
+        /// that a defending field army on the city tile joins the garrison before siege resolution
+        /// and qualifies zero-garrison capture accordingly.
+        /// It sits before the garrison-conversion suffix so that suffix stays last for
+        /// <see cref="IsGarrisonConversionPromptVersion"/>.
         /// </summary>
-        public const string ActionReferenceVersionSuffix = "+actions-1";
+        public const string ActionReferenceVersionSuffix = "+actions-2";
+
+        /// <summary>First action-reference identity; kept so older recordings still parse cleanly.</summary>
+        public const string LegacyActionReferenceVersionSuffix = "+actions-1";
 
         /// <summary>
         /// Marks the revised live attack wording (an explicit "no minimum troop ratio" statement and the
@@ -33,11 +39,22 @@ namespace LuanShi.Engine
         /// </summary>
         public const string AssaultTextVersionSuffix = "+assault-text-1";
 
+        internal static bool EndsWithActionReferenceSuffix(string version, out int suffixLength)
+        {
+            suffixLength = 0;
+            if (string.IsNullOrEmpty(version)) return false;
+            if (version.EndsWith(ActionReferenceVersionSuffix, StringComparison.Ordinal))
+                suffixLength = ActionReferenceVersionSuffix.Length;
+            else if (version.EndsWith(LegacyActionReferenceVersionSuffix, StringComparison.Ordinal))
+                suffixLength = LegacyActionReferenceVersionSuffix.Length;
+            return suffixLength > 0;
+        }
+
         public static bool IsActionReferencePromptVersion(string version)
         {
             if (string.IsNullOrEmpty(version)) return false;
             string stripped = StripGarrisonSuffix(version);
-            return stripped.EndsWith(ActionReferenceVersionSuffix, StringComparison.Ordinal);
+            return EndsWithActionReferenceSuffix(stripped, out _);
         }
 
         /// <summary>Removes the garrison-conversion suffix, then the assault-text suffix beneath it.</summary>
@@ -60,8 +77,8 @@ namespace LuanShi.Engine
         {
             if (string.IsNullOrEmpty(version)) return version;
             version = StripGarrisonSuffix(version);
-            return version.EndsWith(ActionReferenceVersionSuffix, StringComparison.Ordinal)
-                ? version.Substring(0, version.Length - ActionReferenceVersionSuffix.Length)
+            return EndsWithActionReferenceSuffix(version, out int len)
+                ? version.Substring(0, version.Length - len)
                 : version;
         }
 
@@ -232,7 +249,8 @@ namespace LuanShi.Engine
               .Append(Number(BalanceConfig.PrestigeBattleVictory)).Append(" prestige.\n");
             sb.Append("- attack_city (").Append(Number(BalanceConfig.CommandPointCost(ActionType.AttackCity)))
               .Append(" command points) ").Append(AssaultRequirementText(assaultRatioEnforced))
-              .Append("; the defender's garrison strength uses city training and defense. Garrison 0 captures the city (+")
+              .Append("; if a defending field army stands on the city tile, it joins the city garrison before the siege resolves, ")
+              .Append("and the defender's garrison strength uses city training and defense. If the garrison is 0 after that merge and combat, the city is captured (+")
               .Append(Number(BalanceConfig.PrestigeCityCaptured)).Append(" prestige).\n");
             sb.Append("- Attacking without a declared war is a sneak attack: the victim's trust -")
               .Append(Number(BalanceConfig.SurpriseAttackTrustPenalty)).Append(" and your prestige -")

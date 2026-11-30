@@ -178,6 +178,7 @@ namespace LuanShi.Engine
         public string RecordedExplanation;
         public string RecordedSummary;
         public string RecordedReason;
+        public string RecordedProposalText;
         public string ContextReportJson;
         public string SpatialTruncationJson;
         public string RecordedContextSummary;
@@ -229,7 +230,9 @@ namespace LuanShi.Engine
         public string Explanation;
         public string SummaryText;
         public string ReasonText;
+        public string ProposalText;
         public bool HasRecordedExplanation;
+        public bool HasRecordedProposalText => DemoDisclosurePolicy.CleanText(ProposalText) != null;
         public string ConsequencesSummary;
         public string RolloverConsequencesSummary;
         public Dictionary<string, string> ConsequencesBySeat;
@@ -254,6 +257,48 @@ namespace LuanShi.Engine
 
         public string ExplanationOrNone()
             => DemoDisclosurePolicy.FormatModelExplanation(SummaryText, ReasonText, Explanation);
+
+        /// <summary>
+        /// Resolves the action card's statement block without inventing reasoning:
+        /// foreign seat views stay masked, recorded explanations stay labelled as model explanations,
+        /// and absent-reason treaty proposals fall back to the recorded offer text labelled strictly as an offer.
+        /// </summary>
+        public void ResolveStatementDisplay(bool maskForeign, out string headerLabel, out string bodyText, out bool isOfferText)
+        {
+            if (maskForeign)
+            {
+                headerLabel = $"{DemoDisclosurePolicy.ExplanationLabel} ({DemoDisclosurePolicy.ExplanationDisclaimer}):";
+                bodyText = DemoDisclosurePolicy.HiddenOpponentExplanation;
+                isOfferText = false;
+                return;
+            }
+            if (HasRecordedExplanation)
+            {
+                headerLabel = $"{DemoDisclosurePolicy.ExplanationLabel} ({DemoDisclosurePolicy.ExplanationDisclaimer}):";
+                bodyText = ExplanationOrNone();
+                isOfferText = false;
+                return;
+            }
+            if (HasRecordedProposalText)
+            {
+                headerLabel = $"{DemoDisclosurePolicy.ProposalOfferLabel} ({DemoDisclosurePolicy.ProposalOfferDisclaimer}):";
+                bodyText = DemoDisclosurePolicy.FormatProposalOfferText(ProposalText);
+                isOfferText = true;
+                return;
+            }
+            headerLabel = $"{DemoDisclosurePolicy.ExplanationLabel} ({DemoDisclosurePolicy.ExplanationDisclaimer}):";
+            bodyText = DemoDisclosurePolicy.NoExplanationRecorded;
+            isOfferText = false;
+        }
+
+        public string FormatInlineFeedStatement()
+        {
+            if (HasRecordedExplanation)
+                return $"{DemoDisclosurePolicy.ExplanationLabel}: {ExplanationOrNone()}";
+            if (HasRecordedProposalText)
+                return $"{DemoDisclosurePolicy.ProposalOfferLabel} (no separate reason): {DemoDisclosurePolicy.FormatProposalOfferText(ProposalText)}";
+            return $"{DemoDisclosurePolicy.ExplanationLabel}: {DemoDisclosurePolicy.NoExplanationRecorded}";
+        }
 
         public string ConsequenceForPerspective(string pinnedSeatId)
         {

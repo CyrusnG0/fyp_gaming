@@ -215,9 +215,9 @@ namespace LuanShi.Engine
             if (string.IsNullOrEmpty(version)) return version;
             version = StripFourFrontiersSuffix(version);
             version = StripGarrisonSuffix(version);
-            // +actions-1 sits between +diplomacy and the garrison suffix, so it is next to go.
-            if (version.EndsWith(ActionReferenceVersionSuffix, StringComparison.Ordinal))
-                version = version.Substring(0, version.Length - ActionReferenceVersionSuffix.Length);
+            // +actions-1 / +actions-2 sits between +diplomacy and the garrison suffix, so it is next to go.
+            if (EndsWithActionReferenceSuffix(version, out int actionRefLen))
+                version = version.Substring(0, version.Length - actionRefLen);
             version = StripDiplomacySuffix(version);
             const string spatialSuffix = "+spatial";
             if (version.EndsWith(spatialSuffix, StringComparison.Ordinal))

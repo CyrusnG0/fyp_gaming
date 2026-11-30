@@ -176,9 +176,7 @@ namespace LuanShi
                 : $"Last step #{lastEvt.TotalRequestsIndex} · {lastEvt.Faction} ({persona}, S{lastEvt.Season} R{lastEvt.RequestIndex}) · {lastEvt.PlainActionOrSummary()}";
             string outcome = DemoDisclosurePolicy.ResolveCardOutcome(
                 maskForeign, lastEvt.ResultOk, lastEvt.OutcomeLabel, out bool displayOk);
-            string explanation = maskForeign
-                ? DemoDisclosurePolicy.HiddenOpponentExplanation
-                : (lastEvt.HasRecordedExplanation ? lastEvt.ExplanationOrNone() : DemoDisclosurePolicy.NoExplanationRecorded);
+            lastEvt.ResolveStatementDisplay(maskForeign, out string stmtHeader, out string explanation, out _);
             string consequence = lastEvt.ConsequenceForPerspective(_demoPerspectiveSeat);
             string recContext = maskForeign
                 ? "Hidden in locked seat view (opponent observation & prompt trim hidden)."
@@ -187,7 +185,7 @@ namespace LuanShi
                     : "Recorded observation summary unavailable.");
 
             DrawActionExplanationCard(x, y, width, height,
-                header, outcome, displayOk, explanation, consequence, upNext, recContext);
+                header, outcome, displayOk, explanation, consequence, upNext, recContext, stmtHeader);
         }
 
         void DrawReplayPips(float x, float y, float width, int currentSeason, int totalSeasons)
@@ -309,7 +307,7 @@ namespace LuanShi
                 string conseq = evt.ConsequenceForPerspective(null);
                 string line3 = !string.IsNullOrEmpty(conseq)
                     ? conseq
-                    : (evt.HasRecordedExplanation ? $"{DemoDisclosurePolicy.ExplanationLabel}: {evt.ExplanationOrNone()}" : "");
+                    : (evt.HasRecordedExplanation || evt.HasRecordedProposalText ? evt.FormatInlineFeedStatement() : "");
                 GUI.Label(new Rect(4f, rowY + 28f, rowW, 14f), EllipsizeToWidth(uiMonoTiny, line3, rowW), uiMonoTiny);
             }
 
