@@ -575,6 +575,7 @@ namespace LuanShi.Engine
     {
         public string GameId = "g-001";
         public string ScenarioId;                // opt-in scenario key; null for the built-in demo roster
+        public string FourFrontiersScoreRule = FourFrontiersScoreRules.Current; // season-30 tiebreak rule version
         public bool RequireVisibleMarchRoutes;   // shared visible-only march pathing rule across all controllers
         public bool RequireAssaultTroopRatio;    // historical replay rule only (false = 3:1 city assault ratio removed)
         public int Season;                       // 1-based once the first season begins

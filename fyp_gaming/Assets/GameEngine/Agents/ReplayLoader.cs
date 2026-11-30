@@ -162,6 +162,8 @@ namespace LuanShi.Engine
                 out bool? bootstrapStateVisible,
                 out bool? bootstrapAssaultRatio,
                 out bool? bootstrapStateAssaultRatio,
+                out string bootstrapScoringRule,
+                out string bootstrapStateScoringRule,
                 out string setupSource,
                 out string mapSource);
 
@@ -202,6 +204,8 @@ namespace LuanShi.Engine
                 BootstrapStateRequireVisibleMarchRoutes = bootstrapStateVisible,
                 BootstrapAssaultTroopRatio = bootstrapAssaultRatio,
                 BootstrapStateRequireAssaultTroopRatio = bootstrapStateAssaultRatio,
+                BootstrapScoringRuleVersion = bootstrapScoringRule,
+                BootstrapStateFourFrontiersScoreRule = bootstrapStateScoringRule,
             };
         }
 
@@ -286,8 +290,13 @@ namespace LuanShi.Engine
             if (!StrictJson.TryParseLenientNumbers(text, out JsonNode root, out string err) || !(root is JsonObject obj))
                 throw new InvalidDataException("Invalid summary JSON: " + err);
 
+            string scoringRuleVersion = GetString(obj, "scoring_rule_version", null);
+            if (string.IsNullOrEmpty(scoringRuleVersion)) scoringRuleVersion = null;
+            if (scoringRuleVersion != null && !FourFrontiersScoreRules.IsValid(scoringRuleVersion))
+                throw new InvalidDataException($"Summary unknown scoring_rule_version '{scoringRuleVersion}'.");
+
             var data = new ReplaySummaryData {
-                RunId = GetString(obj, "run_id"), ScenarioId = GetString(obj, "scenario_id", null), Seed = GetInt(obj, "seed"),
+                RunId = GetString(obj, "run_id"), ScenarioId = GetString(obj, "scenario_id", null), ScoringRuleVersion = scoringRuleVersion, Seed = GetInt(obj, "seed"),
                 ManualLookupEnabled = GetBool(obj, "manual_lookup_enabled"),
                 ManualLookupEnabledRecorded = GetNullableBool(obj, "manual_lookup_enabled"),
                 SeasonsPlanned = GetInt(obj, "seasons_planned"), SeasonsPlayed = GetInt(obj, "seasons_played"),

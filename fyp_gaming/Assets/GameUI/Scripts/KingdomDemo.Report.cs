@@ -220,7 +220,9 @@ namespace LuanShi
                 ? $"{winner?.Name} wins on season-30 score — game over"
                 : $"{winner?.Name} unifies the land — game over", centered);
             GUI.Label(new Rect(0, 450, 1600, 40), scoreWin
-                ? "Cities, then population, food, gold and prestige"
+                ? (FourFrontiersScoreRules.IsHistoricalV1(engine.State.FourFrontiersScoreRule)
+                    ? "Cities, then population, food, gold and prestige"
+                    : "Cities, then prestige, population and gold")
                 : "Unification · all cities under one banner", centeredBody);
         }
 

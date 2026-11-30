@@ -26,6 +26,14 @@ namespace LuanShi.Engine
         Unestablished
     }
 
+    public enum FourFrontiersScoreRuleProvenance
+    {
+        NotApplicable,
+        Established,
+        HistoricalOldRulePreserved,
+        Unestablished
+    }
+
     public sealed class ReplayTurnSummary
     {
         public int Season;
@@ -67,6 +75,7 @@ namespace LuanShi.Engine
     {
         public string RunId;
         public string ScenarioId;
+        public string ScoringRuleVersion;
         public int Seed;
         public string BalanceProfileKey;
         public bool ManualLookupEnabled;
@@ -105,6 +114,7 @@ namespace LuanShi.Engine
     {
         public string RunId;
         public string ScenarioId;
+        public string ScoringRuleVersion;
         public int Seed;
         public string Provider;
         public string Model;
@@ -294,6 +304,8 @@ namespace LuanShi.Engine
         public bool? BootstrapStateRequireVisibleMarchRoutes;
         public bool? BootstrapAssaultTroopRatio;
         public bool? BootstrapStateRequireAssaultTroopRatio;
+        public string BootstrapScoringRuleVersion;
+        public string BootstrapStateFourFrontiersScoreRule;
     }
 
     public sealed class ReplayPositionCheck
@@ -324,6 +336,7 @@ namespace LuanShi.Engine
     {
         public string RunId;
         public string ScenarioId;
+        public string ScoringRuleVersion;
         public int Seed;
         public string BalanceProfileKey;
         public string SetupSource;
@@ -396,6 +409,10 @@ namespace LuanShi.Engine
         public bool AssaultTroopRatioRuleEstablished = true;
         public bool? EstablishedAssaultTroopRatio;
         public string AssaultTroopRatioRuleNote;
+        public FourFrontiersScoreRuleProvenance FourFrontiersScoreRuleProvenance;
+        public bool FourFrontiersScoreRuleEstablished = true;
+        public string EstablishedFourFrontiersScoreRule;
+        public string FourFrontiersScoreRuleNote;
         public bool RawExactMatch;
         public bool SnapshotIntegrityVerified;
         public string SnapshotIntegrityStatus;

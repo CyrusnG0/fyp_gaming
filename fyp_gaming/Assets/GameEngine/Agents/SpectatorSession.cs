@@ -129,6 +129,7 @@ namespace LuanShi.Engine
         public SpectatorState State { get; private set; } = SpectatorState.NotStarted;
         public int Seed => _seed;
         public string ScenarioId => _engine.State.ScenarioId;
+        public string FourFrontiersScoreRule => _engine.State.FourFrontiersScoreRule;
         public BalanceProfile Balance => _engine.Balance;
 
         /// <summary>The engine's own city-assault rule for this match (true only in historical-rule mode).</summary>

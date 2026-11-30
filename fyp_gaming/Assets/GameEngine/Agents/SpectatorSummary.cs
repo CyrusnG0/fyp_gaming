@@ -72,6 +72,9 @@ namespace LuanShi.Engine
             sb.Append(",\"seed\":").Append(session.Seed.ToString(CultureInfo.InvariantCulture));
             sb.Append(",\"balance_profile\":").Append(session.Balance.ToJson());
             sb.Append(",\"scenario_id\":").Append(MiniJson.Str(session.ScenarioId));
+            if (string.Equals(session.ScenarioId, CompactScenario.FourFrontiersId, StringComparison.Ordinal))
+                sb.Append(",\"scoring_rule_version\":")
+                  .Append(MiniJson.Str(FourFrontiersScoreRules.Normalize(session.FourFrontiersScoreRule)));
             sb.Append(",\"manual_lookup_enabled\":").Append(config != null && config.EnableManualLookup ? "true" : "false");
             sb.Append(",\"deliberation_enabled\":").Append(config != null && config.EnableDeliberation ? "true" : "false");
             sb.Append(",\"attack_enabled\":").Append(config != null && config.EnableAttack ? "true" : "false");
@@ -135,7 +138,7 @@ namespace LuanShi.Engine
                 version += PromptBuilder.UnitTypesVersionSuffix;
             }
             if (conversion) { version += PromptBuilder.GarrisonConversionVersionSuffix; system += PromptBuilder.GarrisonConversionAddendum; }
-            PromptBuilder.ApplyFourFrontiersRules(session.ScenarioId, ref system, ref version);
+            PromptBuilder.ApplyFourFrontiersRules(session.ScenarioId, ref system, ref version, session.FourFrontiersScoreRule);
             Field(sb, "prompt_version",
                 version,
                 config, true);

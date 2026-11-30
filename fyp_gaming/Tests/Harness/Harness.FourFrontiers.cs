@@ -24,18 +24,29 @@ internal static partial class Harness
 
         string plainSystem = PromptBuilder.RichSystemPromptFor(true, false, null, true, true, true);
         string version = PromptBuilder.RichDeliberationPromptVersion;
+        string legacySystem = plainSystem;
+        string legacyVersion = version;
         PromptBuilder.ApplyFourFrontiersRules(scenario.ScenarioId, ref plainSystem, ref version);
-        Check(plainSystem.Contains("after season 30 resolves") && plainSystem.Contains("total population")
+        PromptBuilder.ApplyFourFrontiersRules(scenario.ScenarioId, ref legacySystem, ref legacyVersion,
+            FourFrontiersScoreRules.CitiesPopulationFoodGoldPrestigeV1);
+        Check(plainSystem.Contains("after season 30 resolves")
+              && plainSystem.Contains("faction prestige, then total population in owned cities, then total gold in owned cities")
+              && !plainSystem.Contains("total food")
               && !plainSystem.Contains("No score or other objective exists")
               && !plainSystem.Contains("only implemented victory is unification")
-              && version.EndsWith(PromptBuilder.FourFrontiersVersionSuffix),
-            "model's rich system prompt contains the score rule without contradictory old wording");
-        Check(PromptBuilder.IsResearchPromptVersion(PromptBuilder.RichResearchPromptVersion + PromptBuilder.FourFrontiersVersionSuffix),
-            "scenario suffix preserves recorded research identity detection");
+              && version.EndsWith(PromptBuilder.FourFrontiersVersionSuffix)
+              && version != legacyVersion
+              && PromptBuilder.GarrisonConversionHash(plainSystem) != PromptBuilder.GarrisonConversionHash(legacySystem),
+            "model's rich system prompt states the v2 score rule with distinct prompt version and schema hash");
+        Check(PromptBuilder.IsResearchPromptVersion(PromptBuilder.RichResearchPromptVersion + PromptBuilder.FourFrontiersVersionSuffix)
+              && PromptBuilder.IsResearchPromptVersion(PromptBuilder.RichResearchPromptVersion + PromptBuilder.LegacyFourFrontiersVersionSuffix),
+            "v2 and historical v1 scenario suffixes preserve recorded research identity detection");
         string allFeatures = PromptBuilder.RichResearchPromptVersion + "+spatial+diplomacy-2+actions-1+assault-text-1+unit-types-2+garrison-conversion-2" + PromptBuilder.FourFrontiersVersionSuffix;
         Check(PromptBuilder.IsResearchPromptVersion(allFeatures) && PromptBuilder.IsSpatialPromptVersion(allFeatures)
               && PromptBuilder.IsDiplomacyPromptVersion(allFeatures) && PromptBuilder.IsActionReferencePromptVersion(allFeatures)
-              && PromptBuilder.IsUnitTypesPromptVersion(allFeatures) && PromptBuilder.IsGarrisonConversionPromptVersion(allFeatures),
+              && PromptBuilder.IsUnitTypesPromptVersion(allFeatures) && PromptBuilder.IsGarrisonConversionPromptVersion(allFeatures)
+              && PromptBuilder.HasCurrentFourFrontiersPromptVersion(allFeatures)
+              && !PromptBuilder.HasLegacyFourFrontiersPromptVersion(allFeatures),
             "scenario identity preserves detection of every recorded optional feature");
 
         var before = ScenarioEngine(scenario, BalanceProfile.Standard, 42);
@@ -48,6 +59,16 @@ internal static partial class Harness
         Check(before.State.WinnerSeatId == "seat-0"
               && before.Log.Records.Any(e => e.EventType == "game_over" && e.Payload["reason"] == "season_30_score"),
             "the faction with more cities wins after season 30 resolves");
+
+        var citiesBeatPrestige = ScenarioEngine(scenario, BalanceProfile.Standard, 42);
+        citiesBeatPrestige.State.Season = 30;
+        citiesBeatPrestige.State.FindCity("city-neutral-wei").OwnerSeatId = "seat-0";
+        citiesBeatPrestige.State.FindFaction("seat-1").Prestige = 999;
+        citiesBeatPrestige.State.FindCity("city-shu").Population = 50000;
+        citiesBeatPrestige.State.FindCity("city-shu").Gold = 50000;
+        citiesBeatPrestige.EndSeason();
+        Check(citiesBeatPrestige.State.WinnerSeatId == "seat-0",
+            "more owned cities beats higher prestige, population and gold");
 
         var draw = ScenarioEngine(scenario, BalanceProfile.Standard, 42);
         draw.State.Season = 30;
@@ -66,39 +87,50 @@ internal static partial class Harness
         Check(drawBlocksTurn && drawBlocksResolution,
             "a drawn game cannot open a new turn or resolve the season twice");
 
-        var food = ScenarioEngine(scenario, BalanceProfile.Standard, 42);
-        food.State.Season = 30;
-        foreach (var city in food.State.Cities.Where(c => !c.IsNeutral)) { city.Population = 0; city.Food = 500; city.Gold = 500; city.Garrison = 0; }
-        food.State.Armies.Clear();
-        food.State.FindCity("city-shu").Food = 5000;
-        food.EndSeason();
-        Check(food.State.WinnerSeatId == "seat-1", "food breaks a city and population tie");
-
-        var population = ScenarioEngine(scenario, BalanceProfile.Standard, 42);
-        population.State.Season = 30;
-        population.State.Armies.Clear();
-        population.State.FindCity("city-wei").Population = 10000;
-        population.State.FindCity("city-shu").Population = 20000;
-        population.State.FindCity("city-wei").Food = 100000;
-        population.State.FindCity("city-shu").Food = 100000;
-        population.EndSeason();
-        Check(population.State.WinnerSeatId == "seat-1", "population breaks a city-count tie");
-
-        var gold = ScenarioEngine(scenario, BalanceProfile.Standard, 42);
-        gold.State.Season = 30;
-        foreach (var city in gold.State.Cities.Where(c => !c.IsNeutral)) { city.Population = 0; city.Food = 500; city.Gold = 500; city.Garrison = 0; }
-        gold.State.Armies.Clear();
-        gold.State.FindCity("city-shu").Gold = 5000;
-        gold.EndSeason();
-        Check(gold.State.WinnerSeatId == "seat-1", "gold breaks a city, population and food tie");
+        var foodIgnored = ScenarioEngine(scenario, BalanceProfile.Standard, 42);
+        foodIgnored.State.Season = 30;
+        foreach (var city in foodIgnored.State.Cities.Where(c => !c.IsNeutral)) { city.Population = 0; city.Food = 500; city.Gold = 500; city.Garrison = 0; }
+        foodIgnored.State.Armies.Clear();
+        foodIgnored.State.FindCity("city-shu").Food = 5000;
+        foodIgnored.EndSeason();
+        Check(foodIgnored.State.WinnerSeatId == null && foodIgnored.HasEndedInDraw
+              && foodIgnored.Log.Records.Any(e => e.EventType == "game_draw"),
+            "food does not break ties in v2 scoring; matching cities/prestige/population/gold ends in draw");
 
         var prestige = ScenarioEngine(scenario, BalanceProfile.Standard, 42);
         prestige.State.Season = 30;
-        foreach (var city in prestige.State.Cities.Where(c => !c.IsNeutral)) { city.Population = 0; city.Food = 500; city.Gold = 500; city.Garrison = 0; }
+        foreach (var city in prestige.State.Cities.Where(c => !c.IsNeutral)) { city.Population = 10000; city.Food = 500; city.Gold = 500; city.Garrison = 0; }
         prestige.State.Armies.Clear();
+        prestige.State.FindCity("city-wei").Population = 50000;
+        prestige.State.FindCity("city-wei").Food = 50000;
+        prestige.State.FindCity("city-wei").Gold = 50000;
         prestige.State.FindFaction("seat-1").Prestige++;
         prestige.EndSeason();
-        Check(prestige.State.WinnerSeatId == "seat-1", "prestige breaks a tie on the preceding criteria");
+        Check(prestige.State.WinnerSeatId == "seat-1",
+            "prestige breaks a city-count tie ahead of population, food and gold");
+
+        var population = ScenarioEngine(scenario, BalanceProfile.Standard, 42);
+        population.State.Season = 30;
+        foreach (var city in population.State.Cities.Where(c => !c.IsNeutral)) { city.Food = 500; city.Gold = 500; city.Garrison = 0; }
+        population.State.Armies.Clear();
+        population.State.FindCity("city-wei").Population = 10000;
+        population.State.FindCity("city-shu").Population = 20000;
+        population.State.FindCity("city-wei").Gold = 90000;
+        population.State.FindCity("city-wei").Food = 90000;
+        population.EndSeason();
+        Check(population.State.WinnerSeatId == "seat-1",
+            "population breaks a cities-and-prestige tie ahead of gold and food");
+
+        var gold = ScenarioEngine(scenario, BalanceProfile.Standard, 42);
+        gold.State.Season = 30;
+        // Population=0 keeps EndSeason() RNG population growth deterministic at 0 so the gold tier decides.
+        foreach (var city in gold.State.Cities.Where(c => !c.IsNeutral)) { city.Population = 0; city.Food = 500; city.Gold = 500; city.Garrison = 0; }
+        gold.State.Armies.Clear();
+        gold.State.FindCity("city-wei").Food = 90000;
+        gold.State.FindCity("city-shu").Gold = 5000;
+        gold.EndSeason();
+        Check(gold.State.WinnerSeatId == "seat-1",
+            "gold breaks a cities, prestige and population tie ahead of food");
 
         var old = ScenarioEngine(CompactScenario.CompactContact, BalanceProfile.Standard, 42);
         old.State.Season = 30;
@@ -108,6 +140,7 @@ internal static partial class Harness
         FourFrontiersReplay(false);
         FourFrontiersReplay(true);
         FourFrontiersEarlyUnification();
+        RunFourFrontiersHistoricalAndProvenance();
     }
 
     private static void FourFrontiersEarlyUnification()
@@ -176,21 +209,34 @@ internal static partial class Harness
             int iterations = 0;
             while (spectator.State == SpectatorState.Running && iterations++ < 100000) { spectator.Tick(); Thread.Sleep(1); }
             string summary = SpectatorSummary.Write(dir, spectator, cfg, fake, runner);
-            Check(fake.Requests.Count == (tie ? 60 : 62) && fake.Requests.All(r => r.System.Contains("FOUR FRONTIERS VICTORY RULE")),
-                "every scripted request to both seats carries the same disclosed scoring rule");
+            Check(fake.Requests.Count == (tie ? 60 : 62)
+                  && fake.Requests.All(r => r.System.Contains("FOUR FRONTIERS VICTORY RULE")
+                      && r.System.Contains("faction prestige, then total population in owned cities, then total gold in owned cities")
+                      && !r.System.Contains("total food"))
+                  && fake.Requests.Any(r => r.User.Contains("\"Wei\""))
+                  && fake.Requests.Any(r => r.User.Contains("\"Shu\"")),
+                "every scripted request to both seats carries the v2 scoring rule");
             string summaryText = File.ReadAllText(summary);
+            string bootstrapText = File.ReadAllText(Path.Combine(dir, runner.RunId + "-bootstrap.json"));
             Check(summaryText.Contains(runner.LastPromptVersion)
-                  && summaryText.Contains(PromptBuilder.GarrisonConversionHash(fake.Requests[0].System)),
-                "spectator summary identifies the same scoring prompt and system hash as the runner");
+                  && summaryText.Contains("\"scoring_rule_version\":\"" + FourFrontiersScoreRules.CitiesPrestigePopulationGoldV2 + "\"")
+                  && summaryText.Contains(PromptBuilder.GarrisonConversionHash(fake.Requests[0].System))
+                  && bootstrapText.Contains("\"scoring_rule_version\":\"" + FourFrontiersScoreRules.CitiesPrestigePopulationGoldV2 + "\"")
+                  && bootstrapText.Contains("\"four_frontiers_score_rule\":\"" + FourFrontiersScoreRules.CitiesPrestigePopulationGoldV2 + "\""),
+                "spectator summary and bootstrap identify v2 scoring rule, prompt version and system hash");
             var opened = ReplayCatalog.Open(runner.RunId, new[] { dir }, DemoMapWithAllNeighborArrays());
             if (opened.Ok) opened.Session.RunToCompletion();
             Check(spectator.State == SpectatorState.Completed && spectator.SeasonsPlayed == 30
                   && (tie ? engine.State.IsDraw : engine.State.WinnerSeatId == "seat-0") && opened.Ok && opened.Session.IsCompleted
                   && opened.Session.ObservationHashMismatches == 0 && opened.Session.ActionOutcomeMismatches == 0
+                  && opened.Session.FourFrontiersScoreRuleProvenance == FourFrontiersScoreRuleProvenance.Established
+                  && opened.Session.FourFrontiersScoreRuleEstablished
+                  && opened.Session.ReplayedFourFrontiersScoreRule == FourFrontiersScoreRules.CitiesPrestigePopulationGoldV2
+                  && opened.Session.FinalReport.FullyVerifiedPass
                   && (tie ? opened.Session.Engine.State.IsDraw : opened.Session.Engine.State.WinnerSeatId == "seat-0")
                   && (tie || engine.Log.Records.Any(e => e.EventType == "garrison_converted")),
-                tie ? "scripted spectator and replay reproduce a season-30 draw"
-                    : "scripted spectator and replay reproduce conversion, the season-30 score winner and observations");
+                tie ? "scripted spectator and replay reproduce a v2 season-30 draw"
+                    : "scripted spectator and replay reproduce conversion, v2 season-30 score winner, evidence and observations");
         }
         finally { try { Directory.Delete(dir, true); } catch (Exception) { } }
     }

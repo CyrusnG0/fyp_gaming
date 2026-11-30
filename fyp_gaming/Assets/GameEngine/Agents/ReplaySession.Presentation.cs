@@ -142,6 +142,11 @@ namespace LuanShi.Engine
             else if (_visibleMarchRuleProvenance == VisibleMarchRuleProvenance.LlmHostOnlyHistorical)
                 parts.Add("March visibility: LLM host enforced visible routes (shared rule unestablished for human)");
 
+            if (!_fourFrontiersScoreRuleEstablished)
+                parts.Add("Season-30 score rule: unknown (unestablished)");
+            else if (_fourFrontiersScoreRuleProvenance == FourFrontiersScoreRuleProvenance.HistoricalOldRulePreserved)
+                parts.Add("Historical rule: v1 season-30 tiebreak (cities, pop, food, gold, prestige) preserved");
+
             if (parts.Count == 0)
                 return "Rules: established and aligned with recorded bootstrap/summary.";
             return string.Join(" | ", parts);

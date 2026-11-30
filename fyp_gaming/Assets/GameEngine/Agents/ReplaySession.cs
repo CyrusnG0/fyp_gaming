@@ -47,6 +47,10 @@ namespace LuanShi.Engine
         private bool _assaultTroopRatioRuleEstablished;
         private bool? _establishedAssaultTroopRatio;
         private string _assaultTroopRatioRuleNote;
+        private FourFrontiersScoreRuleProvenance _fourFrontiersScoreRuleProvenance;
+        private bool _fourFrontiersScoreRuleEstablished = true;
+        private string _establishedFourFrontiersScoreRule;
+        private string _fourFrontiersScoreRuleNote;
 
         private readonly List<ReplaySeasonScoreboard> _replayedScores = new List<ReplaySeasonScoreboard>();
         private readonly List<ReplayFeedEvent> _eventFeed = new List<ReplayFeedEvent>();
@@ -75,6 +79,11 @@ namespace LuanShi.Engine
         public bool AssaultTroopRatioRuleEstablished => _assaultTroopRatioRuleEstablished;
         public bool? EstablishedAssaultTroopRatio => _establishedAssaultTroopRatio;
         public string AssaultTroopRatioRuleNote => _assaultTroopRatioRuleNote;
+        public string ReplayedFourFrontiersScoreRule { get; private set; }
+        public FourFrontiersScoreRuleProvenance FourFrontiersScoreRuleProvenance => _fourFrontiersScoreRuleProvenance;
+        public bool FourFrontiersScoreRuleEstablished => _fourFrontiersScoreRuleEstablished;
+        public string EstablishedFourFrontiersScoreRule => _establishedFourFrontiersScoreRule;
+        public string FourFrontiersScoreRuleNote => _fourFrontiersScoreRuleNote;
         public int TotalSeasons => _totalSeasons;
         public int TotalRequests => _totalRequests;
         public int CurrentRequestIndex => _currentRequestIndex;
@@ -192,13 +201,21 @@ namespace LuanShi.Engine
             _establishedAssaultTroopRatio = assaultRule.EstablishedRule;
             _assaultTroopRatioRuleNote = assaultRule.Note;
 
+            FourFrontiersScoreRuleResolution scoreRule = ResolveFourFrontiersScoreRuleInfo(_bundle);
+            _fourFrontiersScoreRuleProvenance = scoreRule.Provenance;
+            _fourFrontiersScoreRuleEstablished = scoreRule.RuleEstablished;
+            _establishedFourFrontiersScoreRule = scoreRule.EstablishedRule;
+            _fourFrontiersScoreRuleNote = scoreRule.Note;
+
             if (_bundle.Bootstrap != null)
             {
                 _engine = ReplayBootstrapLoader.CreateEngine(_bundle.Bootstrap);
                 _engine.State.RequireVisibleMarchRoutes = rule.SharedEngineRule;
                 _engine.State.RequireAssaultTroopRatio = assaultRule.SharedEngineRule;
+                _engine.State.FourFrontiersScoreRule = scoreRule.SharedEngineRule;
                 ReplayedVisibleMarchRoutes = _engine.State.RequireVisibleMarchRoutes;
                 ReplayedAssaultTroopRatio = _engine.State.RequireAssaultTroopRatio;
+                ReplayedFourFrontiersScoreRule = _engine.State.FourFrontiersScoreRule;
                 _currentSeason = _engine.State.Season;
                 return;
             }
@@ -211,8 +228,10 @@ namespace LuanShi.Engine
             _engine = new GameEngine(seed, gameId, profile);
             _engine.State.RequireVisibleMarchRoutes = rule.SharedEngineRule;
             _engine.State.RequireAssaultTroopRatio = assaultRule.SharedEngineRule;
+            _engine.State.FourFrontiersScoreRule = scoreRule.SharedEngineRule;
             ReplayedVisibleMarchRoutes = _engine.State.RequireVisibleMarchRoutes;
             ReplayedAssaultTroopRatio = _engine.State.RequireAssaultTroopRatio;
+            ReplayedFourFrontiersScoreRule = _engine.State.FourFrontiersScoreRule;
             _engine.State.Map = _hostMap ?? BuildDefaultStaggeredHexMap(26, 17);
 
             _engine.State.Factions.Add(new FactionState { SeatId = "seat-0", Name = "Wei", Controller = ControllerType.Llm, Prestige = 50 });

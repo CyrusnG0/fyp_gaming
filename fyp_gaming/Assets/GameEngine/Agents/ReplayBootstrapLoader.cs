@@ -27,6 +27,7 @@ namespace LuanShi.Engine
         public string GameId;
         public int Seed;
         public string ScenarioId;
+        public string ScoringRuleVersion;
         public string HostMode;
         public int PlannedSeasons;
         public BalanceProfile BalanceProfile;
@@ -35,6 +36,7 @@ namespace LuanShi.Engine
         public bool? StateRequireVisibleMarchRoutes;
         public bool? HasAssaultTroopRatioFeature;
         public bool? StateRequireAssaultTroopRatio;
+        public string StateFourFrontiersScoreRule;
         public string InitialMapSha256;
         public string InitialWorldSha256;
         public JsonObject RawMap;
@@ -116,6 +118,18 @@ namespace LuanShi.Engine
             if (hasAssaultRatio.HasValue && stateAssaultRatio.HasValue && hasAssaultRatio.Value != stateAssaultRatio.Value)
                 throw new InvalidDataException(
                     $"Bootstrap rule divergence: features.assault_troop_ratio={hasAssaultRatio.Value} != initial_world.require_assault_troop_ratio={stateAssaultRatio.Value}.");
+            string scoringRuleVersion = Str(root, "scoring_rule_version", null);
+            if (string.IsNullOrEmpty(scoringRuleVersion)) scoringRuleVersion = null;
+            if (scoringRuleVersion != null && !FourFrontiersScoreRules.IsValid(scoringRuleVersion))
+                throw new InvalidDataException($"Bootstrap unknown scoring_rule_version '{scoringRuleVersion}'.");
+            string stateScoreRule = Str(worldObj, "four_frontiers_score_rule", null);
+            if (string.IsNullOrEmpty(stateScoreRule)) stateScoreRule = null;
+            if (stateScoreRule != null && !FourFrontiersScoreRules.IsValid(stateScoreRule))
+                throw new InvalidDataException($"Bootstrap initial_world unknown four_frontiers_score_rule '{stateScoreRule}'.");
+            if (scoringRuleVersion != null && stateScoreRule != null
+                && !string.Equals(scoringRuleVersion, stateScoreRule, StringComparison.Ordinal))
+                throw new InvalidDataException(
+                    $"Bootstrap rule divergence: scoring_rule_version='{scoringRuleVersion}' != initial_world.four_frontiers_score_rule='{stateScoreRule}'.");
 
             return new ReplayBootstrapData
             {
@@ -125,6 +139,7 @@ namespace LuanShi.Engine
                 GameId = Str(root, "game_id"),
                 Seed = seed,
                 ScenarioId = Str(root, "scenario_id", null),
+                ScoringRuleVersion = scoringRuleVersion,
                 HostMode = Str(root, "host_mode"),
                 PlannedSeasons = Int(root, "planned_seasons"),
                 BalanceProfile = profile,
@@ -133,6 +148,7 @@ namespace LuanShi.Engine
                 StateRequireVisibleMarchRoutes = stateVisible,
                 HasAssaultTroopRatioFeature = hasAssaultRatio,
                 StateRequireAssaultTroopRatio = stateAssaultRatio,
+                StateFourFrontiersScoreRule = stateScoreRule,
                 InitialMapSha256 = mapSha,
                 InitialWorldSha256 = worldSha,
                 RawMap = mapObj,
@@ -149,6 +165,8 @@ namespace LuanShi.Engine
             engine.State.Map = ParseMap(data.RawMap);
             engine.State.ScenarioId = Str(w, "scenario_id", data.ScenarioId);
             if (string.IsNullOrEmpty(engine.State.ScenarioId)) engine.State.ScenarioId = null;
+            engine.State.FourFrontiersScoreRule = FourFrontiersScoreRules.Normalize(
+                data.StateFourFrontiersScoreRule ?? data.ScoringRuleVersion);
             engine.State.Season = Int(w, "season", 1);
             engine.State.Phase = Str(w, "phase", "player_orders");
             string winner = Str(w, "winner_seat_id", null);

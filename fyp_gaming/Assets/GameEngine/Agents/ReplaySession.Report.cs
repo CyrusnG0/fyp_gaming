@@ -268,7 +268,8 @@ namespace LuanShi.Engine
 
             bool rawExact = _observationHashMismatches == 0 && finalSeasonExact && allSeasonsExact
                             && _actionOutcomeMismatches == 0 && directMatched == directCount && cmdMatched == cmdCount
-                            && _visibleMarchRuleEstablished && _assaultTroopRatioRuleEstablished;
+                            && _visibleMarchRuleEstablished && _assaultTroopRatioRuleEstablished
+                            && _fourFrontiersScoreRuleEstablished;
 
             bool isLegacyFiveSeasonDemo = _bundle.Bootstrap == null
                 && (_bundle.Summary == null || string.IsNullOrEmpty(_bundle.Summary.RunId)
@@ -297,6 +298,8 @@ namespace LuanShi.Engine
                 deps.Add($"Replay bootstrap ({ReplayBootstrap.Schema}): seed={_bundle.Bootstrap.Seed}, scenario={_bundle.Bootstrap.ScenarioId ?? "default"}, profile={_bundle.Bootstrap.BalanceProfile?.Key ?? "unknown"}.");
                 deps.Add($"Snapshot integrity: {snapshotStatus}.");
                 deps.Add($"Command schemas enabled: attack={_allowAttack}, research={_allowResearch}, diplomacy={_allowDiplomacy}, garrison_conversion={_allowGarrisonConversion}, llm_visible_march_routes={_llmVisibleMarchRoutes}, engine_require_visible_march_routes={ReplayedVisibleMarchRoutes}, engine_require_assault_troop_ratio={ReplayedAssaultTroopRatio}.");
+                if (_fourFrontiersScoreRuleProvenance != FourFrontiersScoreRuleProvenance.NotApplicable)
+                    deps.Add($"FourFrontiers scoring rule: {ReplayedFourFrontiersScoreRule} (provenance={_fourFrontiersScoreRuleProvenance}).");
                 if (_isIncompleteRun)
                     deps.Add($"Incomplete/paused run: stopped at Season {_currentSeason} ({_currentSeatId ?? "unknown"}), reason='{_stopReason ?? "unknown"}'. Final incomplete season was not rolled over.");
             }
@@ -378,6 +381,10 @@ namespace LuanShi.Engine
                 AssaultTroopRatioRuleEstablished = _assaultTroopRatioRuleEstablished,
                 EstablishedAssaultTroopRatio = _establishedAssaultTroopRatio,
                 AssaultTroopRatioRuleNote = _assaultTroopRatioRuleNote,
+                FourFrontiersScoreRuleProvenance = _fourFrontiersScoreRuleProvenance,
+                FourFrontiersScoreRuleEstablished = _fourFrontiersScoreRuleEstablished,
+                EstablishedFourFrontiersScoreRule = _establishedFourFrontiersScoreRule,
+                FourFrontiersScoreRuleNote = _fourFrontiersScoreRuleNote,
                 RawExactMatch = rawExact,
                 SnapshotIntegrityVerified = snapshotVerified,
                 SnapshotIntegrityStatus = snapshotStatus,

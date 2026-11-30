@@ -38,6 +38,9 @@ namespace LuanShi.Engine
             sb.Append(",\"game_id\":").Append(MiniJson.Str(engine.State.GameId));
             sb.Append(",\"seed\":").Append(MiniJson.Num(seed));
             sb.Append(",\"scenario_id\":").Append(MiniJson.Str(engine.State.ScenarioId));
+            if (string.Equals(engine.State.ScenarioId, CompactScenario.FourFrontiersId, StringComparison.Ordinal))
+                sb.Append(",\"scoring_rule_version\":")
+                  .Append(MiniJson.Str(FourFrontiersScoreRules.Normalize(engine.State.FourFrontiersScoreRule)));
             sb.Append(",\"build_revision\":").Append(MiniJson.Str(string.IsNullOrWhiteSpace(buildRevision) ? "unknown" : buildRevision.Trim()));
             sb.Append(",\"build_revision_status\":").Append(MiniJson.Str(string.IsNullOrWhiteSpace(buildRevision) ? "unavailable_use_assembly_mvid" : "provided"));
             sb.Append(",\"engine_assembly_mvid\":").Append(MiniJson.Str(typeof(GameEngine).GetTypeInfo().Assembly.ManifestModule.ModuleVersionId.ToString("D")));
@@ -91,6 +94,9 @@ namespace LuanShi.Engine
 
             return "{\"game_id\":" + MiniJson.Str(s.GameId)
                 + ",\"scenario_id\":" + MiniJson.Str(s.ScenarioId)
+                + (string.Equals(s.ScenarioId, CompactScenario.FourFrontiersId, StringComparison.Ordinal)
+                    ? ",\"four_frontiers_score_rule\":" + MiniJson.Str(FourFrontiersScoreRules.Normalize(s.FourFrontiersScoreRule))
+                    : "")
                 + ",\"require_visible_march_routes\":" + B(s.RequireVisibleMarchRoutes)
                 + ",\"require_assault_troop_ratio\":" + B(s.RequireAssaultTroopRatio)
                 + ",\"season\":" + MiniJson.Num(s.Season)

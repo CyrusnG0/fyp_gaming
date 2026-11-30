@@ -213,8 +213,7 @@ namespace LuanShi.Engine
         private static string StripKnownFeatureSuffixes(string version)
         {
             if (string.IsNullOrEmpty(version)) return version;
-            if (version.EndsWith(FourFrontiersVersionSuffix, StringComparison.Ordinal))
-                version = version.Substring(0, version.Length - FourFrontiersVersionSuffix.Length);
+            version = StripFourFrontiersSuffix(version);
             version = StripGarrisonSuffix(version);
             // +actions-1 sits between +diplomacy and the garrison suffix, so it is next to go.
             if (version.EndsWith(ActionReferenceVersionSuffix, StringComparison.Ordinal))

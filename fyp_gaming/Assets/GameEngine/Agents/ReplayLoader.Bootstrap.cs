@@ -15,6 +15,8 @@ namespace LuanShi.Engine
             out bool? bootstrapStateVisible,
             out bool? bootstrapAssaultRatio,
             out bool? bootstrapStateAssaultRatio,
+            out string bootstrapScoringRule,
+            out string bootstrapStateScoringRule,
             out string setupSource,
             out string mapSource)
         {
@@ -23,6 +25,8 @@ namespace LuanShi.Engine
             bootstrapStateVisible = null;
             bootstrapAssaultRatio = null;
             bootstrapStateAssaultRatio = null;
+            bootstrapScoringRule = null;
+            bootstrapStateScoringRule = null;
             setupSource = "legacy_demo";
             mapSource = "legacy_default_map";
 
@@ -41,15 +45,19 @@ namespace LuanShi.Engine
                 bootstrapStateVisible = bootstrap.StateRequireVisibleMarchRoutes;
                 bootstrapAssaultRatio = bootstrap.HasAssaultTroopRatioFeature;
                 bootstrapStateAssaultRatio = bootstrap.StateRequireAssaultTroopRatio;
+                bootstrapScoringRule = bootstrap.ScoringRuleVersion;
+                bootstrapStateScoringRule = bootstrap.StateFourFrontiersScoreRule;
                 setupSource = "bootstrap";
                 mapSource = "bootstrap";
                 ValidateSummaryAgainstBootstrap(summary, bootstrapStateVisible ?? bootstrapVisible,
-                    bootstrapStateAssaultRatio ?? bootstrapAssaultRatio);
+                    bootstrapStateAssaultRatio ?? bootstrapAssaultRatio,
+                    bootstrapStateScoringRule ?? bootstrapScoringRule);
                 return;
             }
 
             LoadBootstrapRuleFlags(bootstrapPath, summary, out bootstrapVisible, out bootstrapStateVisible,
-                out bootstrapAssaultRatio, out bootstrapStateAssaultRatio);
+                out bootstrapAssaultRatio, out bootstrapStateAssaultRatio,
+                out bootstrapScoringRule, out bootstrapStateScoringRule);
         }
 
         private static bool BootstrapHasFullSnapshot(string path)
@@ -62,15 +70,22 @@ namespace LuanShi.Engine
 
         private static void LoadBootstrapRuleFlags(string path, ReplaySummaryData summary,
             out bool? featuresVisible, out bool? stateVisible,
-            out bool? featuresAssaultRatio, out bool? stateAssaultRatio)
+            out bool? featuresAssaultRatio, out bool? stateAssaultRatio,
+            out string bootScoringRule, out string stateScoringRule)
         {
             featuresVisible = null;
             stateVisible = null;
             featuresAssaultRatio = null;
             stateAssaultRatio = null;
+            bootScoringRule = null;
+            stateScoringRule = null;
             string text = File.ReadAllText(path);
             if (!StrictJson.TryParseLenientNumbers(text, out JsonNode root, out string err) || !(root is JsonObject obj))
                 throw new InvalidDataException("Invalid bootstrap JSON: " + err);
+            bootScoringRule = GetString(obj, "scoring_rule_version", null);
+            if (string.IsNullOrEmpty(bootScoringRule)) bootScoringRule = null;
+            if (bootScoringRule != null && !FourFrontiersScoreRules.IsValid(bootScoringRule))
+                throw new InvalidDataException($"Bootstrap unknown scoring_rule_version '{bootScoringRule}'.");
             if (obj.TryGet("features", out JsonNode fNode) && fNode is JsonObject fObj)
             {
                 featuresVisible = GetNullableBool(fObj, "visible_march_routes");
@@ -80,6 +95,10 @@ namespace LuanShi.Engine
             {
                 stateVisible = GetNullableBool(wObj, "require_visible_march_routes");
                 stateAssaultRatio = GetNullableBool(wObj, "require_assault_troop_ratio");
+                stateScoringRule = GetString(wObj, "four_frontiers_score_rule", null);
+                if (string.IsNullOrEmpty(stateScoringRule)) stateScoringRule = null;
+                if (stateScoringRule != null && !FourFrontiersScoreRules.IsValid(stateScoringRule))
+                    throw new InvalidDataException($"Bootstrap initial_world unknown four_frontiers_score_rule '{stateScoringRule}'.");
             }
 
             if (featuresVisible.HasValue && stateVisible.HasValue && featuresVisible.Value != stateVisible.Value)
@@ -91,12 +110,19 @@ namespace LuanShi.Engine
                 throw new InvalidDataException(
                     $"Bootstrap rule divergence: features.assault_troop_ratio={featuresAssaultRatio.Value} != initial_world.require_assault_troop_ratio={stateAssaultRatio.Value}.");
             }
+            if (bootScoringRule != null && stateScoringRule != null
+                && !string.Equals(bootScoringRule, stateScoringRule, StringComparison.Ordinal))
+            {
+                throw new InvalidDataException(
+                    $"Bootstrap rule divergence: scoring_rule_version='{bootScoringRule}' != initial_world.four_frontiers_score_rule='{stateScoringRule}'.");
+            }
             ValidateSummaryAgainstBootstrap(summary, stateVisible ?? featuresVisible,
-                stateAssaultRatio ?? featuresAssaultRatio);
+                stateAssaultRatio ?? featuresAssaultRatio,
+                stateScoringRule ?? bootScoringRule);
         }
 
         private static void ValidateSummaryAgainstBootstrap(ReplaySummaryData summary,
-            bool? bootVisibleRule, bool? bootAssaultRule)
+            bool? bootVisibleRule, bool? bootAssaultRule, string bootScoreRule)
         {
             if (summary != null && summary.VisibleMarchRoutesEnforced.HasValue && bootVisibleRule.HasValue
                 && bootVisibleRule.Value != summary.VisibleMarchRoutesEnforced.Value)
@@ -109,6 +135,12 @@ namespace LuanShi.Engine
             {
                 throw new InvalidDataException(
                     $"Summary/bootstrap rule divergence: summary.assault_troop_ratio_enforced={summary.AssaultTroopRatioEnforced.Value} != bootstrap={bootAssaultRule.Value}.");
+            }
+            if (summary != null && !string.IsNullOrEmpty(summary.ScoringRuleVersion) && !string.IsNullOrEmpty(bootScoreRule)
+                && !string.Equals(bootScoreRule, summary.ScoringRuleVersion, StringComparison.Ordinal))
+            {
+                throw new InvalidDataException(
+                    $"Summary/bootstrap rule divergence: summary.scoring_rule_version='{summary.ScoringRuleVersion}' != bootstrap='{bootScoreRule}'.");
             }
         }
 
