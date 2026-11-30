@@ -31,7 +31,7 @@ namespace LuanShi.Engine
         /// </summary>
         private void ResolveFourFrontiersScore()
         {
-            if (State.ScenarioId != CompactScenario.FourFrontiersId || State.Season != 30
+            if (!CompactScenario.UsesFrontierScore(State.ScenarioId) || State.Season != 30
                 || State.WinnerSeatId != null || HasEndedInDraw) return;
 
             bool historicalV1 = FourFrontiersScoreRules.IsHistoricalV1(State.FourFrontiersScoreRule);

@@ -71,7 +71,7 @@ namespace LuanShi.Engine
                 }
             }
 
-            if (!string.Equals(scenarioId, CompactScenario.FourFrontiersId, StringComparison.Ordinal))
+            if (!CompactScenario.UsesFrontierScore(scenarioId))
             {
                 if (explicitRule != null || hasLegacyPrompt || hasCurrentPrompt)
                     throw new InvalidOperationException(

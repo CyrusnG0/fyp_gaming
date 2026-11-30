@@ -9,6 +9,37 @@ internal static partial class Harness
     private static void RunFourFrontiers()
     {
         Section("[FOUR-FRONTIERS] scenario, score rule, prompt and replay");
+        var three = CompactScenario.ThreeCities;
+        var map = DemoMap();
+        Check(CompactScenario.TryGet(CompactScenario.ThreeCitiesId, out var registeredThree)
+              && registeredThree == three && three.Validate(map).Count == 0
+              && three.Cities.Count == 3 && three.Cities.Count(c => string.IsNullOrEmpty(c.OwnerSeatId)) == 1,
+            "three-city scenario is registered with two capitals and one neutral city");
+        int weiCost = map.PathCost(8, 8, 13, 8, 100);
+        int shuCost = map.PathCost(18, 8, 13, 8, 100);
+        Console.WriteLine($"  Central city path costs: Wei={weiCost}, Shu={shuCost}");
+        Check(weiCost >= 0 && shuCost >= 0, "both vanguards can reach the central city on the map");
+        foreach (string seat in new[] { "seat-0", "seat-1" })
+        {
+            var capture = ScenarioEngine(three, BalanceProfile.Standard, 42);
+            var army = capture.State.FindArmy(seat == "seat-0" ? "army-wei-1" : "army-shu-1");
+            army.X = seat == "seat-0" ? 12 : 14;
+            army.Z = 8;
+            int token = capture.BeginSeatTurn(seat);
+            var result = capture.SubmitAs(seat, token, new ActionCommand
+                { Type = ActionType.March, TargetId = army.Id, ParamA = 13, ParamB = 8 });
+            Check(result.Ok && capture.State.FindCity("city-neutral-east").OwnerSeatId == seat,
+                seat + " can capture the neutral city with a legal march");
+        }
+        var threeScore = ScenarioEngine(three, BalanceProfile.Standard, 42);
+        threeScore.State.Season = 30;
+        threeScore.State.FindCity("city-neutral-east").OwnerSeatId = "seat-0";
+        threeScore.EndSeason();
+        Check(threeScore.State.WinnerSeatId == "seat-0", "three-city scenario applies season-30 scoring");
+        string threePrompt = ""; string threeVersion = "";
+        PromptBuilder.ApplyFourFrontiersRules(three.ScenarioId, ref threePrompt, ref threeVersion);
+        Check(threePrompt.Contains("faction prestige, then total population") && threeVersion.EndsWith("+four-frontiers-2"),
+            "three-city scenario supplies v2 victory rules to models");
         var scenario = CompactScenario.FourFrontiers;
         Check(CompactScenario.TryGet(CompactScenario.FourFrontiersId, out var registered)
               && registered == scenario && scenario.Validate(DemoMap()).Count == 0,
@@ -139,6 +170,7 @@ internal static partial class Harness
         Check(old.State.WinnerSeatId == null, "historical scenario does not acquire the new score rule");
         FourFrontiersReplay(false);
         FourFrontiersReplay(true);
+        FourFrontiersReplay(false, true);
         FourFrontiersEarlyUnification();
         RunFourFrontiersHistoricalAndProvenance();
     }
@@ -176,21 +208,21 @@ internal static partial class Harness
         finally { try { Directory.Delete(dir, true); } catch (Exception) { } }
     }
 
-    private static void FourFrontiersReplay(bool tie)
+    private static void FourFrontiersReplay(bool tie, bool threeCities = false)
     {
         string dir = LlmTempDir("four-frontiers-replay");
         try
         {
             var engine = new GameEngine(5151, "four-frontiers-replay", BalanceProfile.Standard);
             engine.State.Map = DemoMapWithAllNeighborArrays();
-            CompactScenario.FourFrontiers.Apply(engine);
+            (threeCities ? CompactScenario.ThreeCities : CompactScenario.FourFrontiers).Apply(engine);
             if (tie)
             {
                 foreach (var city in engine.State.Cities.Where(c => !c.IsNeutral))
                 { city.Population = 0; city.Food = 5000; city.Gold = 5000; city.Garrison = 0; }
                 engine.State.Armies.Clear();
             }
-            else engine.State.FindCity("city-neutral-wei").OwnerSeatId = "seat-0";
+            else engine.State.FindCity(threeCities ? "city-neutral-east" : "city-neutral-wei").OwnerSeatId = "seat-0";
             engine.BeginSeason();
             var cfg = new LlmConfig { Provider = "fake", MaxRequestsPerTurn = 4, MaxActionsPerTurn = 3, MaxTotalRequests = 70,
                 EnableGarrisonConversion = true, EnableUnitTypes = true, EnableDiplomacy = true };

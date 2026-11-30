@@ -44,7 +44,7 @@ namespace LuanShi.Engine
         public static void ApplyFourFrontiersRules(string scenarioId, ref string system, ref string version,
             string scoreRule = null)
         {
-            if (!string.Equals(scenarioId, CompactScenario.FourFrontiersId, StringComparison.Ordinal)) return;
+            if (!CompactScenario.UsesFrontierScore(scenarioId)) return;
             bool historicalV1 = FourFrontiersScoreRules.IsHistoricalV1(scoreRule);
             system = (system ?? "").Replace(UnificationOnlyGoal, UnificationGoal)
                 .Replace("No score or other objective exists in this build. ", "")

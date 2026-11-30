@@ -72,7 +72,7 @@ namespace LuanShi.Engine
             sb.Append(",\"seed\":").Append(session.Seed.ToString(CultureInfo.InvariantCulture));
             sb.Append(",\"balance_profile\":").Append(session.Balance.ToJson());
             sb.Append(",\"scenario_id\":").Append(MiniJson.Str(session.ScenarioId));
-            if (string.Equals(session.ScenarioId, CompactScenario.FourFrontiersId, StringComparison.Ordinal))
+            if (CompactScenario.UsesFrontierScore(session.ScenarioId))
                 sb.Append(",\"scoring_rule_version\":")
                   .Append(MiniJson.Str(FourFrontiersScoreRules.Normalize(session.FourFrontiersScoreRule)));
             sb.Append(",\"manual_lookup_enabled\":").Append(config != null && config.EnableManualLookup ? "true" : "false");
@@ -145,7 +145,7 @@ namespace LuanShi.Engine
             // Persona text changes by faction, so a single hash would misrepresent the run.
             Field(sb, "schema_hash",
                 personas ? "per-request"
-                    : conversion || reference || unitTypes || historicalRule || session.ScenarioId == CompactScenario.FourFrontiersId ? PromptBuilder.GarrisonConversionHash(system)
+                    : conversion || reference || unitTypes || historicalRule || CompactScenario.UsesFrontierScore(session.ScenarioId) ? PromptBuilder.GarrisonConversionHash(system)
                     : PromptBuilder.CombinedSchemaHashFor(true, inquiry, null, attack, deliberation, rich, research, spatial, diplomacy),
                 config, true);
             Field(sb, "config_redacted", redacted, config, true);

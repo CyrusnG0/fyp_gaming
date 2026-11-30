@@ -200,13 +200,14 @@ namespace LuanShi.Engine
             if (key == CityApproachId) { scenario = CityApproach; return true; }
             if (key == CityApproachSwappedId) { scenario = CityApproach.WithSeatsSwapped(); return true; }
             if (key == FourFrontiersId) { scenario = FourFrontiers; return true; }
+            if (key == ThreeCitiesId) { scenario = ThreeCities; return true; }
             scenario = null;
             return false;
         }
 
         /// <summary>All selectable scenario keys, for a host's picker and for evidence.</summary>
         public static IReadOnlyList<string> Keys { get; } =
-            Array.AsReadOnly(new[] { CompactContactId, CompactContactSwappedId, CityApproachId, CityApproachSwappedId, FourFrontiersId });
+            Array.AsReadOnly(new[] { CompactContactId, CompactContactSwappedId, CityApproachId, CityApproachSwappedId, FourFrontiersId, ThreeCitiesId });
 
         /// <summary>
         /// The same geography with the two seats exchanged (seat-0 plays what seat-1 played and vice

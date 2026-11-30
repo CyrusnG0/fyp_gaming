@@ -438,7 +438,7 @@ namespace LuanShi.Engine
                 schemaHash = PromptBuilder.GarrisonConversionHash(system);
                 ActionCatalogue.AppendGarrisonConversions(options, observation);
             }
-            if (observation != null && observation.ScenarioId == CompactScenario.FourFrontiersId)
+            if (observation != null && CompactScenario.UsesFrontierScore(observation.ScenarioId))
             {
                 PromptBuilder.ApplyFourFrontiersRules(observation.ScenarioId, ref system, ref promptVersion);
                 schemaHash = PromptBuilder.GarrisonConversionHash(system);
