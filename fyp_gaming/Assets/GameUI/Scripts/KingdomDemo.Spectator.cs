@@ -20,6 +20,7 @@ namespace LuanShi
 
         private SpectatorSession spectatorSession;
         private FakeRehearsalDirector fakeDirector;
+        private FakeLoopReplies fakeLoopReplies;
         private string spectatorLastActiveSeat;
         private string spectatorSummaryPath;
         private string spectatorSetupError;
@@ -185,6 +186,13 @@ namespace LuanShi
         void EnqueueFakeSeatTurn(string seatId, bool openingSeason, bool firstFaction)
         {
             if (agentFake == null || engine == null || string.IsNullOrEmpty(seatId)) return;
+            if (agentConfig != null && agentConfig.ReflectionLoopActive)
+            {
+                // THINK -> ACT -> CLOSE: replies follow the stage and seat named in each prompt.
+                if (fakeLoopReplies == null) fakeLoopReplies = new FakeLoopReplies(engine);
+                fakeLoopReplies.Enqueue(agentFake, FakeLoopReplies.SlotsPerSeatTurn, 200);
+                return;
+            }
             if (agentConfig != null && agentConfig.EnableDeliberation)
             {
                 Observation seatObs = engine.Observe(seatId);
@@ -237,6 +245,7 @@ namespace LuanShi
             if (agentFake == null) return;
             agentFake.Reset();
             fakeDirector = null;
+            fakeLoopReplies = null;
             AppendFakeSpectatorPlan(firstSeatId, seasons);
         }
 
