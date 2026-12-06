@@ -1,0 +1,19 @@
+{
+  "presets": [
+    {
+      "name": "Contested Wancheng",
+      "run_id": "run-20261130110359342-a61cc2b4",
+      "note": "Section 5.1. Standard economy, loop off. Wei takes the neutral city, Shu captures it, and Wei's counterassault fails."
+    },
+    {
+      "name": "Pact and early victory",
+      "run_id": "run-20261130155425779-38a4f5e9",
+      "note": "Section 5.2. Standard economy, loop on. Wei breaks a pact and wins by capturing Chengdu in season 5."
+    },
+    {
+      "name": "Alliance and final plan",
+      "run_id": "run-20261130164803769-ddfb40e2",
+      "note": "Section 5.3. Food-easy economy, loop on. Wei's closing note precedes the two attacks that win the match in season 24."
+    }
+  ]
+}
