@@ -156,7 +156,12 @@ namespace LuanShi.Engine
                 || (_bundle.Summary?.GarrisonConversionEnabled == true)
                 || (_bundle.Requests.Count > 0 && PromptBuilder.IsGarrisonConversionPromptVersion(_bundle.Requests[0].PromptVersion));
 
-            _totalSeasons = _bundle.Summary != null ? _bundle.Summary.SeasonsPlayed : 0;
+            int maxRecordedSeason = 0;
+            for (int i = 0; i < _bundle.Requests.Count; i++)
+                if (_bundle.Requests[i] != null && _bundle.Requests[i].Season > maxRecordedSeason)
+                    maxRecordedSeason = _bundle.Requests[i].Season;
+            int summarySeasons = _bundle.Summary != null ? _bundle.Summary.SeasonsPlayed : 0;
+            _totalSeasons = Math.Max(summarySeasons, maxRecordedSeason);
             _totalRequests = _bundle.Requests.Count;
             _expectedAcceptedActions = 0; _expectedRejectedActions = 0; _expectedVoluntaryEndTurns = 0;
             _expectedEngineRejections = 0; _expectedInvalidResponses = 0; _expectedProviderFailures = 0;

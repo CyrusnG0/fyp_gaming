@@ -70,6 +70,12 @@ namespace LuanShi.Engine
         /// <summary>The run recorded on 23 Nov 2026 that ships as the demo's treaty-and-attack scene.</summary>
         public const string TreatyAttackRunId = "run-20261123090426264-1890d898";
 
+        /// <summary>The curated semester report matches packaged under demo-replays/.</summary>
+        public const string ContestedWanchengRunId = "run-20261130110359342-a61cc2b4";
+        public const string PactEarlyVictoryRunId = "run-20261130155425779-38a4f5e9";
+        public const string AllianceFinalPlanRunId = "run-20261130164803769-ddfb40e2";
+        public const string AllianceFinalPlanName = "Alliance and final plan";
+
         public static IReadOnlyList<ReplayPreset> BuiltInPresets => new List<ReplayPreset>
         {
             new ReplayPreset
@@ -81,12 +87,54 @@ namespace LuanShi.Engine
             },
         };
 
+        public static IReadOnlyList<ReplayPreset> CuratedSemesterPresets => new List<ReplayPreset>
+        {
+            new ReplayPreset
+            {
+                Name = AllianceFinalPlanName,
+                RunId = AllianceFinalPlanRunId,
+                Note = "Seasons 23-24: Wei saves its closing plan, destroys Shu's field army, and captures Chengdu to win.",
+            },
+            new ReplayPreset
+            {
+                Name = "Pact and early victory",
+                RunId = PactEarlyVictoryRunId,
+                Note = "Seasons 3-5: pact proposal and acceptance, then Wei breaks the pact and captures Chengdu.",
+            },
+            new ReplayPreset
+            {
+                Name = "Contested Wancheng",
+                RunId = ContestedWanchengRunId,
+                Note = "Seasons 2-3: Wei occupies Wancheng, Shu captures it, and Wei's counterassault fails.",
+            },
+        };
+
+        public static string ResolveMatchDisplayName(string runId, ReplayPresetSet presets = null)
+        {
+            if (string.IsNullOrWhiteSpace(runId)) return "No match selected";
+            string trimmed = runId.Trim();
+            if (presets != null && presets.Presets != null)
+            {
+                foreach (ReplayPreset p in presets.Presets)
+                    if (p != null && string.Equals(p.RunId, trimmed, StringComparison.Ordinal))
+                        return p.Name;
+            }
+            foreach (ReplayPreset p in CuratedSemesterPresets)
+                if (string.Equals(p.RunId, trimmed, StringComparison.Ordinal))
+                    return p.Name;
+            foreach (ReplayPreset p in BuiltInPresets)
+                if (string.Equals(p.RunId, trimmed, StringComparison.Ordinal))
+                    return p.Name;
+            return trimmed;
+        }
+
         // ---- presets -------------------------------------------------------------------------------
 
         /// <summary>
         /// Reads the preset file at <paramref name="path"/> (or the environment variable, or the default
-        /// file next to the project). A missing, unreadable or empty file is reported in
-        /// <see cref="ReplayPresetSet.Message"/> and the built-in list is returned, never an exception.
+        /// file next to the project, or packaged demo-replays/presets.json). A missing, unreadable or empty
+        /// file is reported in <see cref="ReplayPresetSet.Message"/> and the built-in list is returned,
+        /// never an exception.
         /// </summary>
         public static ReplayPresetSet LoadPresets(string path = null)
         {
@@ -95,7 +143,11 @@ namespace LuanShi.Engine
             bool explicitPath = !string.IsNullOrWhiteSpace(path);
             if (!explicitPath) path = Environment.GetEnvironmentVariable(PresetEnvVar);
             bool configured = !string.IsNullOrWhiteSpace(path);
-            if (!configured) path = Path.Combine(Directory.GetCurrentDirectory(), PresetFileName);
+            if (!configured)
+            {
+                string localPath = Path.Combine(Directory.GetCurrentDirectory(), PresetFileName);
+                path = File.Exists(localPath) ? localPath : (FindDemoPresetsPath() ?? localPath);
+            }
             set.SourcePath = path;
 
             set.Presets.AddRange(BuiltInPresets);
@@ -157,6 +209,22 @@ namespace LuanShi.Engine
             if (string.IsNullOrWhiteSpace(value)) yield break;
             foreach (string part in value.Split(Path.PathSeparator))
                 if (!string.IsNullOrWhiteSpace(part)) yield return part.Trim();
+        }
+
+        private static string FindDemoPresetsPath()
+        {
+            string cur = Directory.GetCurrentDirectory();
+            string[] candidates =
+            {
+                Path.Combine(cur, "demo-replays", "presets.json"),
+                Path.Combine(cur, "..", "demo-replays", "presets.json"),
+                Path.Combine(cur, "..", "..", "demo-replays", "presets.json"),
+                Path.Combine(cur, "..", "..", "..", "demo-replays", "presets.json"),
+                Path.Combine(cur, "..", "..", "..", "..", "demo-replays", "presets.json"),
+            };
+            foreach (string c in candidates)
+                if (File.Exists(c)) return Path.GetFullPath(c);
+            return null;
         }
 
         // ---- discovery -------------------------------------------------------------------------------

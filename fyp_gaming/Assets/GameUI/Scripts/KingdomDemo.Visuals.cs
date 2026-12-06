@@ -196,7 +196,7 @@ namespace LuanShi
             var city = engine.State.FindCity(cityId);
             if (city == null) return;
             bool known = city.OwnerSeatId == currentSeat || (obs != null && obs.FindCity(cityId) != null);
-            var color = OwnerColor(known ? city.OwnerSeatId : null);
+            var color = OwnerColor(known ? ReplayEffectCityOwner(cityId, city.OwnerSeatId) : null);   // replay cue may hold the old colour
 
             if (!cityObjs.TryGetValue(cityId, out var go) || go == null) return;
             var sprite = go.GetComponentInChildren<SpriteRenderer>();

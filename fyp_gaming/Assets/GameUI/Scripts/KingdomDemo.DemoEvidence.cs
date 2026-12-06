@@ -265,10 +265,13 @@ namespace LuanShi
             string snapStatus = _replayBundle?.Bootstrap?.SnapshotIntegrityStatus
                 ?? "snapshot integrity not verified (no bootstrap snapshot)";
 
+            string origErrors = _replaySession.OriginalRecordingErrorsSummary();
             var sb = new System.Text.StringBuilder();
             ReplayProviderProvenance prov = _replayProviderProvenance ?? _replaySession?.ProviderProvenance;
             sb.AppendLine($"Run ID: {sum?.RunId ?? "unavailable"}");
             sb.AppendLine($"Provider: {prov?.DisplayLabel ?? "unknown"}");
+            if (!string.IsNullOrEmpty(origErrors))
+                sb.AppendLine($"Original run errors: {origErrors}");
             sb.AppendLine($"Seed: {seedStr} | Profile: {profKey} | Lookup: {lookupStr}");
             sb.AppendLine($"Snapshot integrity: {snapStatus}");
             sb.AppendLine($"Provenance: {ReplayProvenanceLabels.PanelLine(_replayProvenance)}");
@@ -284,6 +287,28 @@ namespace LuanShi
                 sb.AppendLine($"Summary file: {System.IO.Path.GetFileName(_replayBundle.SummaryPath ?? "none")}");
                 sb.AppendLine($"JSONL file: {System.IO.Path.GetFileName(_replayBundle.JsonlPath ?? "none")}");
                 sb.AppendLine($"Bootstrap: {System.IO.Path.GetFileName(_replayBundle.BootstrapPath ?? "legacy-none")}");
+            }
+
+            if (!string.IsNullOrEmpty(origErrors))
+            {
+                sb.AppendLine();
+                sb.AppendLine("[ORIGINAL RECORDING ERRORS (live run only; replayed cleanly)]");
+                sb.AppendLine(origErrors);
+                if (_replayBundle?.Requests != null)
+                {
+                    int shown = 0;
+                    for (int ri = 0; ri < _replayBundle.Requests.Count && shown < 10; ri++)
+                    {
+                        ReplayRequestRecord rr = _replayBundle.Requests[ri];
+                        if (rr == null || (!rr.IsProviderFailure && rr.ParseOk)) continue;
+                        int num = rr.TotalRequests > 0 ? rr.TotalRequests : (ri + 1);
+                        string fac = engine?.State?.FindFaction(rr.SeatId)?.Name ?? rr.SeatId;
+                        string kind = rr.IsProviderFailure ? $"provider failure ({rr.ErrorKind})" : (rr.IsEmptyResponse ? "empty reply" : "invalid reply");
+                        string err = !string.IsNullOrEmpty(rr.ResultError) ? rr.ResultError : rr.ErrorDetail;
+                        sb.AppendLine($"  Req #{num} (S{rr.Season} {fac}): {kind}{(string.IsNullOrEmpty(err) ? "" : " — " + err)}");
+                        shown++;
+                    }
+                }
             }
 
             if (_replaySession.IsCompleted && _replaySession.FinalReport != null)

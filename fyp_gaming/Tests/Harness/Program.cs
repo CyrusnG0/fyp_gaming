@@ -107,6 +107,15 @@ internal static partial class Harness
             }
         }
 
+        if (args != null && Array.IndexOf(args, "--only-replay-nav") >= 0)
+        {
+            RunReplayCatalog();
+            RunReplayPanelNav();
+            RunReplayResultCard();
+            Console.WriteLine(passed + " passed, " + failed + " failed");
+            return failed == 0 ? 0 : 1;
+        }
+
         if (args != null && Array.IndexOf(args, "--only-prompt-limit") >= 0)
         {
             RunLlmPromptLimit();
@@ -194,6 +203,8 @@ internal static partial class Harness
         RunReplayProvenanceAndInterrupt();
         RunMarchPathCost();
         RunReplaySiegeFixes();
+        RunReplayPanelNav();
+        RunReplayResultCard();
 
         Console.WriteLine($"\n{passed} passed, {failed} failed");
         return failed == 0 ? 0 : 1;

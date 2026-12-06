@@ -238,6 +238,22 @@ namespace LuanShi.Engine
                         VerificationBasis = "unverified scene setup (never in logged observations)", Note = "Entity outside logged seat observations"
                     };
                 }
+                else if (ent.kind == "army" && TryRecordedCaptureHex(ent.id, ent.owner, obs.reqOrder,
+                             out int capX, out int capZ, out string capAction, out string capBasis))
+                {
+                    // The last observation precedes the assault; the recording shows the assault captured, so the
+                    // army is expected on the city tile. Any other hex is still a mismatch.
+                    cmdCount++;
+                    bool matched = ent.actX == capX && ent.actZ == capZ;
+                    if (matched) cmdMatched++;
+                    pc = new ReplayPositionCheck {
+                        EntityId = ent.id, EntityKind = ent.kind, OwnerSeatId = ent.owner,
+                        ExpectedX = capX, ExpectedZ = capZ, ActualX = ent.actX, ActualZ = ent.actZ,
+                        Matched = matched, VerifiedByLogs = true, VerificationKind = ReplayPositionVerificationKind.AcceptedCommandInference,
+                        VerificationBasis = "recorded capture: " + capBasis,
+                        Note = $"Observed at ({obs.x},{obs.z}) in turn {obs.turn} req {obs.req}, then took the city at ({capX},{capZ}) by accepted command {capAction}; no post-action observation in JSONL"
+                    };
+                }
                 else if (inferredMoves.TryGetValue(ent.id, out var move) && move.reqOrder >= obs.reqOrder)
                 {
                     cmdCount++;

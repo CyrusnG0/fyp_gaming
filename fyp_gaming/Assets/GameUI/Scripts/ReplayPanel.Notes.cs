@@ -1,7 +1,7 @@
-// KingdomDemo (partial) — read-only model-authored strategic notes subtab for Replay & Spectator.
+// KingdomDemo (partial) — read-only Model Memory subtab for Replay & Spectator.
 //
-// Displays ONLY notes explicitly written by the currently viewed seat up to the active step,
-// respecting perspective lock and never synthesizing notes from engine memory or provider reasoning.
+// Displays ONLY memory notes explicitly written by the currently viewed seat up to the active step,
+// respecting perspective lock and never synthesizing memory from engine logs or provider reasoning.
 
 using UnityEngine;
 using LuanShi.Engine;
@@ -16,19 +16,27 @@ namespace LuanShi
         void DrawReplayNotes(float x, float y, float width, float height)
         {
             if (_replaySession == null) return;
+            string viewedFaction = ViewedFactionNameFromObservation();
+            GUI.Label(new Rect(x, y, width, 16f),
+                EllipsizeToWidth(uiPanelTitle, $"MODEL MEMORY — {viewedFaction}", width), uiPanelTitle);
+            y += 16f;
+            GUI.Label(new Rect(x, y, width, 15f), ReplayPanelNavigation.ModelMemoryHelperText, uiSmall);
+            y += 17f;
+            float viewH = Mathf.Max(24f, height - 33f);
+
             var notes = _replaySession.VisibleNotesForSeat(currentSeat);
-            string body = DemoInspectionExtractor.FormatNotesList(
+            string body = ReplayPanelNavigation.FormatModelMemoryBody(
                 notes,
-                ViewedFactionNameFromObservation(),
+                viewedFaction,
                 _replaySession.HasDeliberationNotesSupport(),
                 _replaySession.HasHistoricalNotesCaptureUnavailable(),
                 currentSeat);
 
             float innerW = Mathf.Max(80f, width - 18f);
-            float contentH = Mathf.Max(height, uiMonoWrap.CalcHeight(new GUIContent(body), innerW) + 12f);
+            float contentH = Mathf.Max(viewH, uiSmallWrap.CalcHeight(new GUIContent(body), innerW) + 12f);
             _replayNotesScroll = GUI.BeginScrollView(
-                new Rect(x, y, width, height), _replayNotesScroll, new Rect(0f, 0f, innerW, contentH));
-            GUI.TextArea(new Rect(0f, 0f, innerW, contentH), body, uiMonoWrap);
+                new Rect(x, y, width, viewH), _replayNotesScroll, new Rect(0f, 0f, innerW, contentH));
+            GUI.TextArea(new Rect(0f, 0f, innerW, contentH), body, uiSmallWrap);
             GUI.EndScrollView();
         }
 
@@ -36,7 +44,7 @@ namespace LuanShi
         {
             if (session == null)
             {
-                GUI.Label(new Rect(x, y, width, 30f), "Notes unavailable before spectator starts.", uiSmallWrap);
+                GUI.Label(new Rect(x, y, width, 30f), "Model Memory unavailable before spectator starts.", uiSmallWrap);
                 return;
             }
             var notes = session.VisibleNotesForSeat(currentSeat);

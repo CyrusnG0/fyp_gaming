@@ -73,6 +73,9 @@ namespace LuanShi
                 return;
             }
 
+            CancelReplaySeasonRun();
+            ResetReplayEffects();   // presentation cues belong to the run being replaced
+            ReleaseReplayCameraFrame();
             if (_replaySession != null) _replaySession.OnEventReplayed -= HandleReplayEvent;
             _replayInitError = null;
             _replayBundle = open.Bundle;
@@ -87,7 +90,7 @@ namespace LuanShi
             }
             _replaySession = open.Session;
             _replaySession.OnEventReplayed += HandleReplayEvent;
-            engine = _replaySession.Engine;
+            BindReplayEngine();
             jsonFeed.Clear();
             _replayLastViewedSeat = _replaySession.CurrentSeatId ?? SeatRotation.FirstSeat(engine.State);
             _demoPerspectiveSeat = null;
@@ -97,9 +100,14 @@ namespace LuanShi
             _replayEvidenceShowVerification = false;
             _replayEvidenceInspectNext = false;
             _replayChooserOpen = false;
+            _replaySubTab = "feed";
             ApplyReplayVisuals();
             ClearReadOnlyInspectionSelection();
             SyncReplayBoardAndFog();
+            // With no default recording the scene starts without a replay ticker; a run opened later from the chooser
+            // needs one or Play never advances. Start() starts it for the default run (ready is still false then),
+            // and StartAgentTicker never starts a second loop.
+            if (ready) StartAgentTicker();
             Debug.Log("[Replay] initialized with " + _replayBundle.Requests.Count + " requests from " + runKey);
         }
 
@@ -110,7 +118,9 @@ namespace LuanShi
             HandleReplayKeyboardControls();
 
             // Playback is paused while the chooser is open (see ToggleReplayChooser); never advance behind it.
-            if (_replaySession.IsPlaying && !_replayChooserOpen)
+            // Auto-play also waits for the presentation cues of the last request to finish, so a long clash or a
+            // city falling is never cut short by the next request. Pause, a manual step and reset all bypass this.
+            if (_replaySession.IsPlaying && !_replayChooserOpen && !ReplayEffectsAnimating && !ReplaySeasonRunning)
             {
                 _replaySession.Tick(Time.deltaTime);
             }
@@ -120,6 +130,9 @@ namespace LuanShi
                 _replaySyncedRequestIndex = _replaySession.CurrentRequestIndex;
                 SyncReplayBoardAndFog();
             }
+
+            TickReplayEffects(Time.deltaTime);
+            TickReplaySeasonRun();
 
             if (_replaySession.IsCompleted && !_replayFinalReportLogged)
             {
@@ -138,7 +151,7 @@ namespace LuanShi
 
             if (Input.GetKeyDown(KeyCode.Space))
             {
-                if (_replaySession.IsPlaying) ReplayPause();
+                if (_replaySession.IsPlaying) ReplayPause();   // also interrupts a season run
                 else ReplayPlay();
             }
             else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.Period))
@@ -147,7 +160,11 @@ namespace LuanShi
             }
             else if (Input.GetKeyDown(KeyCode.S))
             {
-                ReplayStepSeason();
+                ReplayPlaySeason();
+            }
+            else if (Input.GetKeyDown(KeyCode.Comma))
+            {
+                ReplayPreviousSeason();
             }
             else if (Input.GetKeyDown(KeyCode.R))
             {
@@ -159,8 +176,20 @@ namespace LuanShi
             else if (Input.GetKeyDown(KeyCode.Alpha4)) ReplaySetSpeed(4.0f);
         }
 
-        void SyncReplayBoardAndFog()
+        /// <summary>
+        /// The one place the scene follows the replay session's engine. ReplaySession.Reset (a reset, a cue jump, a season
+        /// jump) builds a new engine, so the field held here goes stale; every path that rebuilds the session, and every
+        /// board sync, rebinds through this before anything reads <c>engine</c>.
+        /// </summary>
+        void BindReplayEngine()
         {
+            if (_replaySession != null && _replaySession.Engine != null) engine = _replaySession.Engine;
+        }
+
+        void SyncReplayBoardAndFog(bool manualStep = false)
+        {
+            BindReplayEngine();   // whatever rebuilt the session, a sync always draws its current engine
+            ReplayEffectsBeforeSync();   // end any cue still playing so this sync starts from the true board
             if (engine != null)
             {
                 foreach (var kv in armyObjs)
@@ -169,6 +198,7 @@ namespace LuanShi
             }
             SyncSpectatorArmyVisuals();
             RefreshReplayView();
+            ReplayEffectsAfterSync(manualStep);   // compares with the board this viewer last saw and starts the cues
         }
 
         void RefreshReplayView()
@@ -203,17 +233,21 @@ namespace LuanShi
             }
             string viewed = ViewedFactionNameFromObservation();
             int season = _replaySession.CurrentSeason;
-            int total = _replaySession.TotalSeasons;
-            string sTotal = total > 0 ? total.ToString() : "unknown";
+            int displayTotal = Math.Max(season, _replaySession.TotalSeasons);
+            string sTotal = displayTotal > 0 ? displayTotal.ToString() : "unknown";
             string seasonName = BalanceConfig.SeasonName(Math.Max(1, season));
             string persona = _replaySession.PersonaFor(season, currentSeat);
+            string winnerId = engine?.State?.WinnerSeatId;
+            string winnerName = !string.IsNullOrEmpty(winnerId)
+                ? (engine?.State?.FindFaction(winnerId)?.Name ?? winnerId) : null;
+            string statusText = _replaySession.AudienceStatusLabel(winnerName, AnyCaptureColourHoldActive());
             ReplayProviderProvenance prov = _replayProviderProvenance ?? _replaySession.ProviderProvenance;
             string modeTag = prov != null && prov.IsFakeOrScripted
                 ? "OFFLINE REPLAY [FAKE / SCRIPTED] (0 API calls)"
                 : (prov != null && prov.IsUnknown
                     ? "OFFLINE REPLAY (Provider unknown, 0 API calls)"
                     : $"OFFLINE REPLAY (LLM-only, 0 API calls | {prov.SummaryTag})");
-            return $"{modeTag}  |  Season {season}/{sTotal} ({seasonName})  |  {_replaySession.HonestStatusLabel}  |  Viewing: {viewed} (Persona: {persona})";
+            return $"{modeTag}  |  Season {season}/{sTotal} ({seasonName})  |  {statusText}  |  Viewing: {viewed} (Persona: {persona})";
         }
 
         string ReplayDetailLine()
@@ -230,36 +264,34 @@ namespace LuanShi
 
         void ReplayPlay()
         {
+            CancelReplaySeasonRun();   // Play is ordinary auto-play, not a season run
             if (_replaySession != null) _replaySession.Play();
         }
 
         void ReplayPause()
         {
+            CancelReplaySeasonRun();   // Pause interrupts a season run
             if (_replaySession != null) _replaySession.Pause();
-        }
-
-        void ReplayStepSeason()
-        {
-            if (_replaySession == null) return;
-            _replaySession.StepSeason();
-            _replaySyncedRequestIndex = _replaySession.CurrentRequestIndex;
-            SyncReplayBoardAndFog();
         }
 
         void ReplayStepRequest()
         {
             if (_replaySession == null) return;
+            CancelReplaySeasonRun();
             _replaySession.StepRequest();
             _replaySyncedRequestIndex = _replaySession.CurrentRequestIndex;
-            SyncReplayBoardAndFog();
+            SyncReplayBoardAndFog(true);
         }
 
         void ReplayReset()
         {
             if (_replaySession == null) return;
+            CancelReplaySeasonRun();
+            ResetReplayEffects();
+            ReleaseReplayCameraFrame();
             jsonFeed.Clear();
             _replaySession.Reset();
-            engine = _replaySession.Engine;
+            BindReplayEngine();
             _demoPerspectiveSeat = null;
             _replaySyncedRequestIndex = -1;
             _replayFinalReportLogged = false;

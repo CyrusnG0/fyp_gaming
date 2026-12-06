@@ -104,7 +104,8 @@ namespace LuanShi
             string consequenceText,
             string footerHint,
             string recordedContextText = null,
-            string explanationHeaderOverride = null)
+            string explanationHeaderOverride = null,
+            string consequenceHeaderOverride = null)
         {
             var cardRect = new Rect(x, y, width, height);
             FillRect(cardRect, PanelEdge);
@@ -143,6 +144,9 @@ namespace LuanShi
             float midH = Mathf.Max(28f, (y + height - 2f - footStripH) - midY);
             Rect viewRect = new Rect(x + pad, midY, width - pad * 2f, midH);
 
+            string consHeader = !string.IsNullOrEmpty(consequenceHeaderOverride)
+                ? consequenceHeaderOverride
+                : "Result & deltas (replayed / observed):";
             string expHeader = !string.IsNullOrEmpty(explanationHeaderOverride)
                 ? explanationHeaderOverride
                 : $"{DemoDisclosurePolicy.ExplanationLabel} ({DemoDisclosurePolicy.ExplanationDisclaimer}):";
@@ -175,7 +179,7 @@ namespace LuanShi
                 new Rect(0f, 0f, scrollW, Mathf.Max(viewRect.height, bodyH)));
 
             float cy = 0f;
-            GUI.Label(new Rect(0f, cy, scrollW, hConsLbl), "Result & deltas (replayed / observed):", tinyWrap);
+            GUI.Label(new Rect(0f, cy, scrollW, hConsLbl), consHeader, tinyWrap);
             cy += hConsLbl;
             GUI.Label(new Rect(0f, cy, scrollW, hConsM), safeConseq, uiSmallWrap);
             cy += hConsM + 3f;

@@ -38,9 +38,11 @@ namespace LuanShi.Engine
                 if (sum == null) return false;
                 string st = sum.State ?? "";
                 if (string.Equals(st, "Completed", StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(sum.StopReason, "game_over", StringComparison.OrdinalIgnoreCase)
-                    && _engine != null && _engine.State.WinnerSeatId != null)
-                    return false;
+                    && string.Equals(sum.StopReason, "game_over", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!_isCompleted || (_engine != null && _engine.State.WinnerSeatId != null))
+                        return false;
+                }
                 if (string.Equals(st, "Paused", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(st, "Stopped", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(st, "Failed", StringComparison.OrdinalIgnoreCase))
@@ -61,6 +63,42 @@ namespace LuanShi.Engine
                     ? "1 obs hash mismatch"
                     : $"{_observationHashMismatches} obs hash mismatches");
             return bits.Count > 0 ? string.Join(", ", bits) : "discrepancies found";
+        }
+
+        /// <summary>True only for actual replay/recording verification discrepancies (never live-run provider noise alone).</summary>
+        public bool HasGenuineReplayDiscrepancy
+            => _hasDivergence || _actionOutcomeMismatches > 0 || _observationHashMismatches > 0
+            || (_isCompleted && _finalReport != null && !_finalReport.RawExactMatch);
+
+        /// <summary>Audience-facing header status: keeps the actual winner prominent and preserves genuine replay discrepancies, while leaving original provider/parse failures for Evidence.</summary>
+        public string AudienceStatusLabel(string winnerName, bool holdVictory)
+        {
+            if (holdVictory) return "Final assault in progress";
+            if (HasGenuineReplayDiscrepancy)
+                return !string.IsNullOrEmpty(winnerName) ? $"{winnerName} won | {HonestStatusLabel}" : HonestStatusLabel;
+            if (!string.IsNullOrEmpty(winnerName))
+                return $"{winnerName} won (Unification)";
+            if (_isCompleted)
+            {
+                if (StoppedEarlyInRecording)
+                    return "Stopped early (incomplete run)" + (!string.IsNullOrEmpty(_stopReason) ? $" ({_stopReason})" : "");
+                bool integrityVerified = _bundle?.Bootstrap != null && _bundle.Bootstrap.SnapshotIntegrityVerified;
+                return integrityVerified ? "Completed (verified clean)" : "Completed (snapshot integrity not verified)";
+            }
+            if (_state == ReplayState.Playing) return "Playing";
+            return _currentRequestIndex == 0 ? "Ready" : "Paused";
+        }
+
+        /// <summary>Summarises provider/empty/invalid replies recorded during the original live run for the Evidence drawer.</summary>
+        public string OriginalRecordingErrorsSummary()
+        {
+            int provErr = _isCompleted ? _providerFailuresReplayed : _expectedProviderFailures;
+            int invErr = _isCompleted ? _invalidResponsesReplayed : _expectedInvalidResponses;
+            if (provErr == 0 && invErr == 0) return null;
+            var bits = new List<string>(2);
+            if (provErr > 0) bits.Add(provErr == 1 ? "1 provider failure" : $"{provErr} provider failures");
+            if (invErr > 0) bits.Add(invErr == 1 ? "1 empty/invalid reply" : $"{invErr} empty/invalid replies");
+            return string.Join(", ", bits) + " in original live run (replayed identically)";
         }
 
         /// <summary>Concise status distinguishing paused, continuing/paused mismatch, stopped early, integrity, and clean completion.</summary>
@@ -318,7 +356,19 @@ namespace LuanShi.Engine
                     id => ResolveActorArmyName(actorAfter, actorBefore, id),
                     req.IsProviderFailure, req.IsEmptyResponse);
 
+            evt.CardResult = ReplayResultFormatter.Build(
+                parsedCmd, isEndTurn, isInquiry, isNote, req.NoteSavedOk, req.RecordedNoteText,
+                req.LinkedNoteInNextPrompt, req.LinkedNoteTrimmedInNextPrompt, req.LinkedNextRequestNumber,
+                req.InquiryTool, req.InquiryQuerySummary, req.InquiryResultChars,
+                req.LinkedInquiryResultText, req.LinkedInquiryDeliveredToNextPrompt,
+                replayedParseOk, replayedOk, req.ResultRecorded, replayedError,
+                req.IsProviderFailure, req.IsEmptyResponse, req.SeatId,
+                actorBefore, actorAfter, actorNewEvents, null,
+                ResolveSeatName, ResolveCityName,
+                id => ResolveActorArmyName(actorAfter, actorBefore, id));
+
             var perSeat = new Dictionary<string, string>(StringComparer.Ordinal);
+            var perSeatCard = new Dictionary<string, ReplayCardResult>(StringComparer.Ordinal);
             if (_engine?.State?.Factions != null)
             {
                 foreach (FactionState fac in _engine.State.Factions)
@@ -331,19 +381,29 @@ namespace LuanShi.Engine
                     if (string.Equals(fac.SeatId, req.SeatId, StringComparison.Ordinal))
                     {
                         perSeat[fac.SeatId] = evt.ConsequencesSummary;
+                        perSeatCard[fac.SeatId] = evt.CardResult;
                     }
                     else if (isInquiryOrNote || req.IsCancelled || req.IsProviderFailure || !replayedParseOk || !replayedOk || isEndTurn)
                     {
                         perSeat[fac.SeatId] = DemoDisclosurePolicy.HiddenOpponentConsequence;
+                        perSeatCard[fac.SeatId] = ReplayResultFormatter.BuildForeignMasked(
+                            req.SeatId, fac.SeatId, ResolveSeatName, seatBefore, seatAfter, null, null,
+                            id => DemoActionDescriber.SeatCityName(seatAfter ?? seatBefore, id),
+                            id => SeatArmyNameWithBefore(seatAfter, seatBefore, id));
                     }
                     else
                     {
                         perSeat[fac.SeatId] = BuildForeignSeatConsequence(
                             seatBefore, seatAfter, seatNewEvents, fac.SeatId);
+                        perSeatCard[fac.SeatId] = ReplayResultFormatter.BuildForeignMasked(
+                            req.SeatId, fac.SeatId, ResolveSeatName, seatBefore, seatAfter, seatNewEvents, null,
+                            id => DemoActionDescriber.SeatCityName(seatAfter ?? seatBefore, id),
+                            id => SeatArmyNameWithBefore(seatAfter, seatBefore, id));
                     }
                 }
             }
             evt.ConsequencesBySeat = perSeat;
+            evt.CardResultsBySeat = perSeatCard;
         }
 
         private void PopulateRolloverConsequences(
@@ -364,7 +424,13 @@ namespace LuanShi.Engine
                 List<EventView> newEvts = DemoActionDescriber.NewEventsSince(bObs, aObs);
                 string seatRoll = DemoActionDescriber.BuildRolloverConsequences(
                     newEvts, ResolveSeatName, id => DemoActionDescriber.SeatCityName(aObs, id));
-                if (!string.IsNullOrEmpty(seatRoll)) perSeat[fac.SeatId] = seatRoll;
+                if (!string.IsNullOrEmpty(seatRoll))
+                {
+                    perSeat[fac.SeatId] = seatRoll;
+                    if (evt.CardResultsBySeat != null && evt.CardResultsBySeat.TryGetValue(fac.SeatId, out ReplayCardResult seatCard)
+                        && seatCard != null && seatCard != evt.CardResult && seatCard.Lines.Count < 3)
+                        seatCard.Lines.Add(seatRoll);
+                }
                 for (int i = 0; i < newEvts.Count; i++)
                 {
                     if (newEvts[i] != null && seenSeq.Add(newEvts[i].Seq))
@@ -374,6 +440,8 @@ namespace LuanShi.Engine
 
             evt.RolloverConsequencesSummary = DemoActionDescriber.BuildRolloverConsequences(
                 allEvents, ResolveSeatName, ResolveCityName);
+            if (!string.IsNullOrEmpty(evt.RolloverConsequencesSummary) && evt.CardResult != null && evt.CardResult.Lines.Count < 3)
+                evt.CardResult.Lines.Add(evt.RolloverConsequencesSummary);
             evt.RolloverConsequencesBySeat = perSeat;
         }
 

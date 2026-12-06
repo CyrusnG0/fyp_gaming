@@ -66,7 +66,8 @@ namespace LuanShi
             // 一統天下 (design §13): the game is decided — the land is one, there is nothing left to order.
             bool scoredReplayOrSpectator = (spectatorMode || replayMode)
                 && CompactScenario.UsesFrontierScore(engine.State.ScenarioId);
-            if (!scoredReplayOrSpectator && (engine.State.WinnerSeatId != null || engine.HasEndedInDraw))
+            if (!scoredReplayOrSpectator && (engine.State.WinnerSeatId != null || engine.HasEndedInDraw)
+                && !ReplayEffectsHoldVictory())   // replay: let the capture be seen before the banner covers the map
             {
                 DrawVictoryBanner(uiTitle, uiBody);
                 return;
@@ -79,6 +80,7 @@ namespace LuanShi
 
             // Observation-authorized name tags are drawn early so every panel and modal sits above them.
             DrawCityLabels();
+            DrawReplayEffectLabels();
             DrawSelectedArmyLabel();
 
             // selection + location popup (map view only; the court report / reclaim briefing are modals over it)

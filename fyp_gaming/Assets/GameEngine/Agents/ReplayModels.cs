@@ -238,6 +238,9 @@ namespace LuanShi.Engine
         public Dictionary<string, string> ConsequencesBySeat;
         public Dictionary<string, string> RolloverConsequencesBySeat;
         public string RecordedContextSummary;
+        public bool IsInquiry;
+        public string InquiryTool;
+        public int? InquiryResultChars;
         public string InquiryQuerySummary;
         public string LinkedInquiryResultText;
         public bool LinkedInquiryDeliveredToNextPrompt;
@@ -248,6 +251,10 @@ namespace LuanShi.Engine
         public bool LinkedNoteTrimmedInNextPrompt;
         public int? LinkedNextRequestNumber;
         public string NextBoundarySummary;
+        /// <summary>Structured consequence summary for the acting seat / Follow view.</summary>
+        public ReplayCardResult CardResult;
+        /// <summary>Per-seat fog-filtered consequence summaries for locked seat views.</summary>
+        public Dictionary<string, ReplayCardResult> CardResultsBySeat;
         /// <summary>Provider-reported reasoning-token count for the request; null when none was reported.</summary>
         public int? ReasoningTokens;
         public string ObservationHash;
@@ -318,6 +325,18 @@ namespace LuanShi.Engine
             if (!string.IsNullOrEmpty(RolloverConsequencesSummary))
                 return (ConsequencesSummary ?? "No delta recorded.") + " | " + RolloverConsequencesSummary;
             return !string.IsNullOrEmpty(ConsequencesSummary) ? ConsequencesSummary : "Delta unavailable.";
+        }
+
+        public ReplayCardResult CardResultForPerspective(string pinnedSeatId)
+        {
+            if (!string.IsNullOrEmpty(pinnedSeatId)
+                && CardResultsBySeat != null
+                && CardResultsBySeat.TryGetValue(pinnedSeatId, out ReplayCardResult seatCard)
+                && seatCard != null)
+            {
+                return seatCard;
+            }
+            return CardResult;
         }
 
         /// <summary>

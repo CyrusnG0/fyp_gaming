@@ -209,6 +209,7 @@ namespace LuanShi
             foreach (var kv in armyBannerBases)
             {
                 if (!armyObjs.TryGetValue(kv.Key, out var go) || go == null) continue;
+                if (_fxHeldArmies.Contains(kv.Key)) continue;   // a replay cue is moving this banner
                 float phase = BannerPhase(kv.Key);
                 go.transform.position = kv.Value
                     + Vector3.up * (Mathf.Sin(Time.time * BannerBobSpeed + phase) * BannerBobAmplitude);

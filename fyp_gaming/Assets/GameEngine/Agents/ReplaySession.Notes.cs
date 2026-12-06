@@ -87,6 +87,9 @@ namespace LuanShi.Engine
         {
             if (evt == null || req == null) return;
             evt.RecordedContextSummary = req.RecordedContextSummary;
+            evt.IsInquiry = !string.IsNullOrEmpty(req.InquiryTool);
+            evt.InquiryTool = req.InquiryTool;
+            evt.InquiryResultChars = req.InquiryResultChars;
             evt.InquiryQuerySummary = req.InquiryQuerySummary;
             evt.LinkedInquiryResultText = req.LinkedInquiryResultText;
             evt.LinkedInquiryDeliveredToNextPrompt = req.LinkedInquiryDeliveredToNextPrompt;

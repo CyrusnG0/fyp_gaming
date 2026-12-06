@@ -74,6 +74,11 @@ namespace LuanShi.Engine
                 searchDirs.Add(Path.Combine(cur, "..", "..", "..", "..", ".kimi-code", "worktrees", "demo-tactical-choice", "runs"));
                 searchDirs.Add(Path.Combine(cur, ".kimi-code", "worktrees", "offline-replay", "runs"));
                 searchDirs.Add(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "runs"));
+                searchDirs.Add(Path.Combine(cur, "demo-replays"));
+                searchDirs.Add(Path.Combine(cur, "..", "demo-replays"));
+                searchDirs.Add(Path.Combine(cur, "..", "..", "demo-replays"));
+                searchDirs.Add(Path.Combine(cur, "..", "..", "..", "demo-replays"));
+                searchDirs.Add(Path.Combine(cur, "..", "..", "..", "..", "demo-replays"));
             }
 
             foreach (string dir in searchDirs)
