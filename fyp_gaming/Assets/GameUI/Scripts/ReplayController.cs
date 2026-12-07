@@ -204,7 +204,7 @@ namespace LuanShi
         void RefreshReplayView()
         {
             if (engine == null) return;
-            string acting = _replaySession != null ? _replaySession.CurrentSeatId : null;
+            string acting = ReplayPanelNavigation.FollowViewSeat(_replaySession);
             if (!string.IsNullOrEmpty(acting)) _replayLastViewedSeat = acting;
             string fallback = !string.IsNullOrEmpty(_replayLastViewedSeat) ? _replayLastViewedSeat
                 : (!string.IsNullOrEmpty(currentSeat) ? currentSeat : SeatRotation.FirstSeat(engine.State));

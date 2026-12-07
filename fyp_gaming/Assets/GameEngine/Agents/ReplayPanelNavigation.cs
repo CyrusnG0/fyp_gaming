@@ -111,6 +111,17 @@ namespace LuanShi.Engine
             return ordered;
         }
 
+        /// <summary>
+        /// The seat whose map the "Follow acting" view draws: the one whose step the result card is showing, so
+        /// card and map never describe different factions. Before the first step it is the seat about to act.
+        /// </summary>
+        public static string FollowViewSeat(ReplaySession session)
+        {
+            if (session == null) return null;
+            string shown = session.LastAppliedFeedEvent?.SeatId;
+            return !string.IsNullOrEmpty(shown) ? shown : session.CurrentSeatId;
+        }
+
         public static string FormatWhoIsActingLine(ReplaySession session, Func<string, string> seatName)
         {
             if (session == null) return "Acting now: no match loaded";
@@ -132,7 +143,7 @@ namespace LuanShi.Engine
             string actingId = !string.IsNullOrEmpty(session.CurrentSeatId)
                 ? session.CurrentSeatId
                 : next?.SeatId;
-            return $"Acting now: {ResolveSeat(actingId, seatName)} (Season {Math.Max(1, session.CurrentSeason)})";
+            return $"Next to act: {ResolveSeat(actingId, seatName)} (Season {Math.Max(1, session.CurrentSeason)})";
         }
 
         public static string FormatViewShownLine(string viewedFactionName, bool lockedToSeat)
@@ -140,7 +151,7 @@ namespace LuanShi.Engine
             string who = string.IsNullOrEmpty(viewedFactionName) ? "Active faction" : viewedFactionName;
             return lockedToSeat
                 ? $"View shown: Locked to {who} (fog of war — opponent plans & hidden units masked)"
-                : $"View shown: {who}'s map (fog of war — follows whichever faction is acting)";
+                : $"View shown: {who}'s map (fog of war — follows the faction in the step shown)";
         }
 
         public static string FormatPlainActionHeader(ReplayFeedEvent evt, bool maskForeign)
