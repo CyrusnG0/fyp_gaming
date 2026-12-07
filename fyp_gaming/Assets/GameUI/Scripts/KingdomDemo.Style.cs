@@ -12,18 +12,23 @@ namespace LuanShi
     public partial class KingdomDemo : MonoBehaviour
     {
         // ---------------------------------------------------------------- palette
-        private static readonly Color ParchmentPanel = new Color(0.93f, 0.88f, 0.76f, 1f);
-        private static readonly Color Ink = new Color(0.15f, 0.11f, 0.07f, 1f);
-        private static readonly Color MutedInk = new Color(0.34f, 0.27f, 0.18f, 1f);
-        private static readonly Color MutedRed = new Color(0.62f, 0.20f, 0.16f, 1f);
-        private static readonly Color AccentGold = new Color(0.72f, 0.55f, 0.22f, 1f);
-        private static readonly Color PanelEdge = new Color(0.37f, 0.28f, 0.16f, 1f);
-        private static readonly Color ButtonFace = new Color(0.84f, 0.77f, 0.62f, 1f);
-        private static readonly Color ButtonHover = new Color(0.96f, 0.90f, 0.75f, 1f);
-        private static readonly Color ButtonPressed = new Color(0.72f, 0.64f, 0.48f, 1f);
-        private static readonly Color ButtonDisabled = new Color(0.79f, 0.75f, 0.67f, 1f);
-        private static readonly Color TabSelected = new Color(0.82f, 0.69f, 0.43f, 1f);
-        private static readonly Color InkScreen = new Color(0.10f, 0.08f, 0.06f, 1f);
+        // IMGUI writes these values straight to the framebuffer, and this project uses Linear colour
+        // space, so colours authored as sRGB come out brighter and paler than designed (Ink 0.15 rendered
+        // as mid grey). Gamma() converts an authored sRGB colour so it displays as written.
+        static Color Gamma(float r, float g, float b) => new Color(r, g, b, 1f).linear;
+
+        private static readonly Color ParchmentPanel = Gamma(0.93f, 0.88f, 0.76f);
+        private static readonly Color Ink = Gamma(0.15f, 0.11f, 0.07f);
+        private static readonly Color MutedInk = Gamma(0.34f, 0.27f, 0.18f);
+        private static readonly Color MutedRed = Gamma(0.62f, 0.20f, 0.16f);
+        private static readonly Color AccentGold = Gamma(0.72f, 0.55f, 0.22f);
+        private static readonly Color PanelEdge = Gamma(0.37f, 0.28f, 0.16f);
+        private static readonly Color ButtonFace = Gamma(0.84f, 0.77f, 0.62f);
+        private static readonly Color ButtonHover = Gamma(0.96f, 0.90f, 0.75f);
+        private static readonly Color ButtonPressed = Gamma(0.72f, 0.64f, 0.48f);
+        private static readonly Color ButtonDisabled = Gamma(0.79f, 0.75f, 0.67f);
+        private static readonly Color TabSelected = Gamma(0.82f, 0.69f, 0.43f);
+        private static readonly Color InkScreen = Gamma(0.10f, 0.08f, 0.06f);
 
         // ---------------------------------------------------------------- layout (1600x900 design space)
         // Fixed presentation sizes. Anything anchored to a window edge is computed per frame in

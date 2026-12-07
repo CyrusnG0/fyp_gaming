@@ -224,7 +224,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LuanShi.KingdomDemo
   useFakeLlm: 0
+  fakeGarrisonRehearsal: 0
   showAgentDetails: 1
+  musicSource: {fileID: 0}
   weiCityObj: City_Wei
   shuCityObj: City_Shu
   southCityObj: City_South
@@ -242,6 +244,8 @@ MonoBehaviour:
   - Shu_Army4
   convertedArmySortingOrder: 0
   randomSeed: 12345
+  balanceProfile: standard
+  scenario: 
   fogPhotoHeight: 0.08
   humanSeats:
   - seat-0
@@ -249,6 +253,8 @@ MonoBehaviour:
   - seat-1
   spectatorMode: 0
   spectatorSeasons: 3
+  replayMode: 1
+  replayRunId: run-20261130155425779-38a4f5e9
 --- !u!4 &4228577
 Transform:
   m_ObjectHideFlags: 0
@@ -7104,7 +7110,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0.0005493164}
+  m_AnchoredPosition: {x: 0, y: -0.0002746582}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &233893876
@@ -24602,7 +24608,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1125623815}
   m_HandleRect: {fileID: 1125623814}
   m_Direction: 2
-  m_Value: 0
+  m_Value: 1
   m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:

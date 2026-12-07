@@ -7,6 +7,7 @@
 //   - Model-authored explanation renders smaller and muted below the engine result.
 
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using LuanShi.Engine;
 
@@ -149,6 +150,30 @@ namespace LuanShi
                     : (stmtHeader.StartsWith("Treaty offer", StringComparison.Ordinal)
                         ? "Treaty offer text:" : "Model's own words (not verified reasoning):"));
             string safeSecBody = string.IsNullOrEmpty(stmtBody) ? DemoDisclosurePolicy.NoExplanationRecorded : stmtBody;
+            // A saved Model Memory note is one long paragraph; show its labelled parts with the plan first.
+            // Null when the note has no plan label, in which case the plain text below is used unchanged.
+            IReadOnlyList<ReplayNoteSection> noteParts =
+                (!maskForeign && lastEvt.IsStrategicNote) ? ReplayNoteSections.Split(stmtBody) : null;
+            if (noteParts != null) secHeader = "Saved memory, split into parts (full text, nothing removed):";
+
+            // A treaty proposal carries the message the model wrote to the other faction (saved as "text" in the run
+            // file). It used to appear only when the model gave no explanation; now it always gets its own block,
+            // so a proposal with an explanation still shows what was actually sent. Null when there is nothing to show.
+            string offerHeader = null, offerBody = null;
+            if (!maskForeign && !lastEvt.IsStrategicNote && lastEvt.HasRecordedProposalText
+                && !stmtHeader.StartsWith("Treaty offer", StringComparison.Ordinal))
+            {
+                offerHeader = $"{DemoDisclosurePolicy.ProposalOfferLabel} — the message sent to the other faction:";
+                offerBody = DemoDisclosurePolicy.FormatProposalOfferText(lastEvt.ProposalText);
+            }
+            const float OfferPad = 6f;
+            float OfferBlockHeight(float w)
+            {
+                if (offerBody == null) return 0f;
+                float bodyW = Mathf.Max(40f, w - OfferPad * 2f - 4f);
+                return OfferPad + NotePartTitleH + Mathf.Max(14f, _rcLineStyle.CalcHeight(new GUIContent(offerBody), bodyW))
+                    + OfferPad + NotePartGap;
+            }
 
             float MeasureBody(float w, out float heroH, out float headH, out float[] lineHs, out float chipRowH, out float expHdrH, out float expBodyH)
             {
@@ -167,8 +192,10 @@ namespace LuanShi
                 }
                 heroH = 6f + 18f + 4f + headH + 4f + (chipRowH > 0f ? chipRowH + 4f : 0f) + linesSum + 4f;
                 expHdrH = Mathf.Max(13f, _rcMutedTinyStyle.CalcHeight(new GUIContent(secHeader), w));
-                expBodyH = Mathf.Max(14f, _rcMutedBodyStyle.CalcHeight(new GUIContent(safeSecBody), w));
-                return heroH + 6f + expHdrH + 1f + expBodyH + 4f;
+                expBodyH = noteParts != null
+                    ? NotePartsHeight(noteParts, w)
+                    : Mathf.Max(14f, _rcMutedBodyStyle.CalcHeight(new GUIContent(safeSecBody), w));
+                return heroH + 6f + OfferBlockHeight(w) + expHdrH + 1f + expBodyH + 4f;
             }
 
             float scrollW = innerFullW;
@@ -230,11 +257,73 @@ namespace LuanShi
 
             // Secondary model explanation below (noticeably smaller and muted)
             float ey = heroH + 6f;
+            if (offerBody != null)
+            {
+                float boxH = OfferBlockHeight(scrollW) - NotePartGap;
+                FillRect(new Rect(0f, ey, scrollW, boxH), new Color(AccentGold.r, AccentGold.g, AccentGold.b, 0.30f));
+                FillRect(new Rect(0f, ey, 4f, boxH), AccentGold);
+                GUI.Label(new Rect(OfferPad + 4f, ey + OfferPad, scrollW - OfferPad * 2f, NotePartTitleH), offerHeader, _rcSectionTagStyle);
+                GUI.Label(new Rect(OfferPad + 4f, ey + OfferPad + NotePartTitleH, scrollW - OfferPad * 2f - 4f,
+                    boxH - OfferPad * 2f - NotePartTitleH), offerBody, _rcLineStyle);
+                ey += boxH + NotePartGap;
+            }
             GUI.Label(new Rect(2f, ey, scrollW - 4f, expHdrH), secHeader, _rcMutedTinyStyle);
             ey += expHdrH + 1f;
-            GUI.Label(new Rect(2f, ey, scrollW - 4f, expBodyH), safeSecBody, _rcMutedBodyStyle);
+            if (noteParts != null) DrawNoteParts(noteParts, 2f, ey, scrollW - 4f);
+            else GUI.Label(new Rect(2f, ey, scrollW - 4f, expBodyH), safeSecBody, _rcMutedBodyStyle);
 
             GUI.EndScrollView();
+        }
+
+        // ---- Model Memory note parts -------------------------------------------------------------------
+        const float NotePartGap = 6f;
+        const float NotePartTitleH = 14f;
+        const float NotePlanPad = 6f;
+
+        float NotePartTextHeight(ReplayNoteSection part, float width)
+        {
+            bool plan = part.Kind == ReplayNoteSectionKind.Plan;
+            GUIStyle style = plan ? _rcLineStyle : _rcMutedBodyStyle;
+            float textW = plan ? width - NotePlanPad * 2f - 4f : width;
+            return Mathf.Max(14f, style.CalcHeight(new GUIContent(part.Text), textW));
+        }
+
+        float NotePartsHeight(IReadOnlyList<ReplayNoteSection> parts, float width)
+        {
+            float h = 0f;
+            foreach (ReplayNoteSection part in parts)
+            {
+                float text = NotePartTextHeight(part, width);
+                h += part.Kind == ReplayNoteSectionKind.Plan
+                    ? NotePlanPad + NotePartTitleH + text + NotePlanPad + NotePartGap
+                    : NotePartTitleH + text + NotePartGap;
+            }
+            return h;
+        }
+
+        void DrawNoteParts(IReadOnlyList<ReplayNoteSection> parts, float x, float y, float width)
+        {
+            foreach (ReplayNoteSection part in parts)
+            {
+                float text = NotePartTextHeight(part, width);
+                if (part.Kind == ReplayNoteSectionKind.Plan)
+                {
+                    float boxH = NotePlanPad + NotePartTitleH + text + NotePlanPad;
+                    FillRect(new Rect(x, y, width, boxH), new Color(AccentGold.r, AccentGold.g, AccentGold.b, 0.30f));
+                    FillRect(new Rect(x, y, 4f, boxH), AccentGold);
+                    GUI.Label(new Rect(x + NotePlanPad + 4f, y + NotePlanPad, width - NotePlanPad * 2f, NotePartTitleH),
+                        ReplayNoteSections.TitleOf(part.Kind), _rcSectionTagStyle);
+                    GUI.Label(new Rect(x + NotePlanPad + 4f, y + NotePlanPad + NotePartTitleH, width - NotePlanPad * 2f - 4f, text),
+                        part.Text, _rcLineStyle);
+                    y += boxH + NotePartGap;
+                }
+                else
+                {
+                    GUI.Label(new Rect(x, y, width, NotePartTitleH), ReplayNoteSections.TitleOf(part.Kind), _rcSectionTagStyle);
+                    GUI.Label(new Rect(x, y + NotePartTitleH, width, text), part.Text, _rcMutedBodyStyle);
+                    y += NotePartTitleH + text + NotePartGap;
+                }
+            }
         }
 
         void DrawOpeningReplayCard(float x, float y, float width, float height, string upNext)

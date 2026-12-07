@@ -77,6 +77,7 @@ namespace LuanShi
         [Tooltip("Third demo mode: offline playback of recorded match with zero live model calls. Overrides spectatorMode and human/LLM seats.")]
         public bool replayMode;
         [Tooltip("The run ID or directory containing recorded match evidence.")]
+        [ReplayRunPicker]
         public string replayRunId = "run-20261123090426264-1890d898";
 
         private GameEngine engine;

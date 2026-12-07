@@ -112,6 +112,7 @@ internal static partial class Harness
             RunReplayCatalog();
             RunReplayPanelNav();
             RunReplayResultCard();
+            RunReplayNoteSections();
             Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;
         }
@@ -205,6 +206,7 @@ internal static partial class Harness
         RunReplaySiegeFixes();
         RunReplayPanelNav();
         RunReplayResultCard();
+        RunReplayNoteSections();
 
         Console.WriteLine($"\n{passed} passed, {failed} failed");
         return failed == 0 ? 0 : 1;
